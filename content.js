@@ -2326,7 +2326,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const mountPoint = getStiusBadgeMountPoint(card);
         if (!mountPoint) return false;
 
-        if (mountPoint.querySelector('.cp-product-id-badge')) {
+        const existingBadge = mountPoint.querySelector('.cp-product-id-badge');
+        if (existingBadge) {
+            applyListBadgeFavoriteAwarePosition(existingBadge, card, mountPoint);
             return true;
         }
 
@@ -2336,7 +2338,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
 
         mountPoint.appendChild(badge);
-        applyListBadgeFavoriteAwarePosition(badge, card);
+        applyListBadgeFavoriteAwarePosition(badge, card, mountPoint);
         return true;
     }
 
@@ -2463,7 +2465,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             const designId = card.getAttribute('data-design-id');
             if (!designId || processedProducts.has(designId)) return;
 
-            if (card.querySelector('.cp-product-id-badge')) {
+            const existingBadge = card.querySelector('.cp-product-id-badge');
+            if (existingBadge) {
+                applyListBadgeFavoriteAwarePosition(existingBadge, card, existingBadge.parentElement);
                 processedProducts.add(designId);
                 return;
             }
@@ -2647,7 +2651,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             const designId = card.getAttribute('data-design-id');
             if (!designId || processedProducts.has(designId)) return;
 
-            if (card.querySelector('.cp-product-id-badge')) {
+            const existingBadge = card.querySelector('.cp-product-id-badge');
+            if (existingBadge) {
+                applyListBadgeFavoriteAwarePosition(existingBadge, card, existingBadge.parentElement);
                 processedProducts.add(designId);
                 return;
             }
@@ -3159,7 +3165,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const mountPoint = getPcrusBadgeMountPoint(card);
         if (!mountPoint) return false;
 
-        if (mountPoint.querySelector('.cp-product-id-badge')) {
+        const existingBadge = mountPoint.querySelector('.cp-product-id-badge');
+        if (existingBadge) {
+            applyListBadgeFavoriteAwarePosition(existingBadge, card, mountPoint);
             return true;
         }
 
@@ -3168,7 +3176,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
 
         mountPoint.appendChild(badge);
-        applyListBadgeFavoriteAwarePosition(badge, card);
+        applyListBadgeFavoriteAwarePosition(badge, card, mountPoint);
         return true;
     }
 
@@ -3216,7 +3224,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             const productKey = `${href}-${Math.round(card.getBoundingClientRect().top)}`;
             if (processedProducts.has(productKey)) return;
 
-            if (card.querySelector('.cp-product-id-badge')) {
+            const existingBadge = card.querySelector('.cp-product-id-badge');
+            if (existingBadge) {
+                applyListBadgeFavoriteAwarePosition(existingBadge, card, existingBadge.parentElement);
                 processedProducts.add(productKey);
                 return;
             }
@@ -3958,54 +3968,103 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     function getFavoriteControlsInScope(scopeEl) {
         if (!scopeEl?.querySelectorAll) return [];
         return Array.from(scopeEl.querySelectorAll(
-            '.container-favorite-icon, input.btn_fav, input.btn_unfav, .btn_fav, .btn_unfav, [id^="btn_fav_"], [class*="favorite-icon"], [data-init-favorite]'
+            '.container-favorite-icon, .favorite-button, input.btn_fav, input.btn_unfav, .btn_fav, .btn_unfav, [id^="btn_fav_"], [class*="favorite-icon"], [data-init-favorite]'
         ));
     }
 
-    // Favorite heart on bottom-left (common on QF PLP) → move ID badge to top-left.
-    function isFavoriteControlInBottomLeft(scopeEl) {
-        const controls = getFavoriteControlsInScope(scopeEl);
-        if (controls.length === 0) return false;
-
-        const scopeRect = scopeEl.getBoundingClientRect();
-        const scopeWidth = Math.max(scopeRect.width, 1);
-        const scopeHeight = Math.max(scopeRect.height, 1);
-
-        for (const el of controls) {
-            const style = window.getComputedStyle(el);
-            if (style.display === 'none' || style.visibility === 'hidden') continue;
-
-            const rect = el.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0 && scopeRect.width > 0 && scopeRect.height > 0) {
-                const leftRatio = (rect.left - scopeRect.left) / scopeWidth;
-                const topRatio = (rect.top - scopeRect.top) / scopeHeight;
-                if (leftRatio <= 0.45 && topRatio >= 0.55) {
-                    return true;
-                }
-            }
-
-            // CSS absolute bottom/left (may be invisible until hover)
-            if (style.position === 'absolute' || style.position === 'fixed') {
-                const bottom = parseFloat(style.bottom);
-                const left = parseFloat(style.left);
-                const top = parseFloat(style.top);
-                const right = parseFloat(style.right);
-                const nearBottom = Number.isFinite(bottom) && bottom <= 80;
-                const nearLeft = Number.isFinite(left) && left <= 80;
-                const notTopAnchored = !Number.isFinite(top) || top > scopeHeight * 0.45;
-                const notRightAnchored = !Number.isFinite(right) || right > 80;
-                if (nearBottom && nearLeft && notTopAnchored && notRightAnchored) {
-                    return true;
-                }
+    function hasDeferredFavoriteTemplate(scopeEl) {
+        if (!scopeEl?.querySelectorAll) return false;
+        const templates = scopeEl.querySelectorAll('script[type="text/html"]');
+        for (const tpl of templates) {
+            const text = tpl.textContent || '';
+            if (text.includes('container-favorite-icon') ||
+                text.includes('btn_fav') ||
+                text.includes('btn_unfav') ||
+                text.includes('data-init-favorite')) {
+                return true;
             }
         }
         return false;
     }
 
-    function applyListBadgeFavoriteAwarePosition(badge, scopeEl) {
+    function isFavoriteElementInBottomLeftOfRef(el, refRect) {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && refRect.width > 0 && refRect.height > 0) {
+            const leftOffset = rect.left - refRect.left;
+            const topOffset = rect.top - refRect.top;
+            const bottomOverlap = rect.bottom <= refRect.bottom + 12;
+            const topInside = rect.top >= refRect.top - 4;
+            const inLeftHalf = leftOffset >= -8 && leftOffset <= refRect.width * 0.45;
+            const inBottomHalf = topOffset >= refRect.height * 0.45;
+            if (topInside && bottomOverlap && inLeftHalf && inBottomHalf) {
+                return true;
+            }
+        }
+
+        // CSS absolute bottom/left fallback (for hover-revealed controls)
+        if (style.position === 'absolute' || style.position === 'fixed') {
+            const bottom = parseFloat(style.bottom);
+            const left = parseFloat(style.left);
+            const top = parseFloat(style.top);
+            const right = parseFloat(style.right);
+            const nearBottom = Number.isFinite(bottom) && bottom <= 80;
+            const nearLeft = Number.isFinite(left) && left <= 80;
+            const closerToBottomThanTop = !Number.isFinite(top) || bottom < top;
+            const closerToLeftThanRight = !Number.isFinite(right) || left < right;
+            if (nearBottom && nearLeft && closerToBottomThanTop && closerToLeftThanRight) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Favorite heart on bottom-left (common on QF PLP) → move ID badge to top-left.
+    function isFavoriteControlInBottomLeft(scopeEl, referenceEl, allowSiblingFallback = true) {
+        if (!scopeEl) return false;
+
+        const refEl = referenceEl || scopeEl;
+        const refRect = refEl.getBoundingClientRect();
+        const controls = getFavoriteControlsInScope(scopeEl);
+
+        for (const el of controls) {
+            if (isFavoriteElementInBottomLeftOfRef(el, refRect)) {
+                return true;
+            }
+        }
+
+        // QuickFilter defers off-screen cards inside <script type="text/html">.
+        // Before a card unpacks, infer layout from already-unpacked sibling cards in the same grid.
+        if (allowSiblingFallback && (controls.length === 0 || hasDeferredFavoriteTemplate(scopeEl))) {
+            const listRoot = scopeEl.closest?.('#category_thumb_wrapper');
+            if (listRoot) {
+                const siblings = listRoot.querySelectorAll('.category_thumb[data-design-id]');
+                let checked = 0;
+                for (const sibling of siblings) {
+                    if (sibling === scopeEl) continue;
+                    const siblingFavs = getFavoriteControlsInScope(sibling);
+                    if (siblingFavs.length === 0) continue;
+                    checked += 1;
+                    const siblingRef = getStiusBadgeMountPoint(sibling) || sibling.querySelector('.thumb_wrapper') || sibling;
+                    if (isFavoriteControlInBottomLeft(sibling, siblingRef, false)) {
+                        return true;
+                    }
+                    if (checked >= 6) break;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    function applyListBadgeFavoriteAwarePosition(badge, scopeEl, referenceEl) {
         if (!badge) return;
-        if (scopeEl && isFavoriteControlInBottomLeft(scopeEl)) {
-            badge.style.top = '5px';
+        const refEl = referenceEl || badge.parentElement || scopeEl;
+        if (scopeEl && isFavoriteControlInBottomLeft(scopeEl, refEl)) {
+            const hasTopLeftDeco = !!refEl?.querySelector?.('.cp-cpb-decoration-badge');
+            badge.style.top = hasTopLeftDeco ? '32px' : '5px';
             badge.style.bottom = 'auto';
             badge.style.left = '5px';
             badge.dataset.badgeCorner = 'top-left';
@@ -4015,6 +4074,15 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             badge.style.left = '5px';
             badge.dataset.badgeCorner = 'bottom-left';
         }
+    }
+
+    function repositionExistingListBadges() {
+        document.querySelectorAll('.cp-product-id-badge').forEach((badge) => {
+            const mountPoint = badge.parentElement;
+            if (!mountPoint) return;
+            const scope = mountPoint.closest('.category_thumb, .container-design, .design-item-wrapper, .product-item, .product-card') || mountPoint;
+            applyListBadgeFavoriteAwarePosition(badge, scope, mountPoint);
+        });
     }
 
     // 统一的商品 ID badge：三处调用点共用样式 / hover / 点击反馈，
@@ -4204,7 +4272,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         if (imageContainer && !imageContainer.querySelector(selector)) {
             imageContainer.appendChild(badge);
             if (badgeClass === 'cp-product-id-badge') {
-                applyListBadgeFavoriteAwarePosition(badge, productContainer || imageContainer);
+                applyListBadgeFavoriteAwarePosition(badge, productContainer || imageContainer, imageContainer);
             }
         } else if (link && link.parentElement && !link.parentElement.querySelector(selector)) {
             const parent = link.parentElement;
@@ -4213,7 +4281,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             }
             parent.appendChild(badge);
             if (badgeClass === 'cp-product-id-badge') {
-                applyListBadgeFavoriteAwarePosition(badge, productContainer || parent);
+                applyListBadgeFavoriteAwarePosition(badge, productContainer || parent, parent);
             }
         }
     }
@@ -4286,6 +4354,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     const badge = createListPageProductBadge(badgeContent, badgeEnabled);
                     attachBadgeToContainer(productContainer, link, badge, 'cp-product-id-badge');
                 }
+            } else {
+                applyListBadgeFavoriteAwarePosition(hasIdBadge, productContainer, hasIdBadge.parentElement);
             }
 
             if (showDecorationOnPlp && !hasDecorationBadge) {
@@ -5880,9 +5950,15 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     imageContainer.appendChild(badge);
                     applyListBadgeFavoriteAwarePosition(
                         badge,
-                        productContainer || link.closest('.category_thumb, .product-item, .product, [class*="product"]') || imageContainer
+                        productContainer || link.closest('.category_thumb, .product-item, .product, [class*="product"]') || imageContainer,
+                        imageContainer
                     );
                 } else {
+                    applyListBadgeFavoriteAwarePosition(
+                        existingBadge,
+                        productContainer || link.closest('.category_thumb, .product-item, .product, [class*="product"]') || imageContainer,
+                        existingBadge.parentElement
+                    );
                     // Badge already exists, don't add duplicate
                     return;
                 }
@@ -6178,6 +6254,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
         
         // Observe DOM changes for dynamically loaded products
+        let badgeMutationDebounceTimer = null;
         const observer = new MutationObserver((mutations) => {
             if (isCartPage() || isCpDesignYourOwnPage()) {
                 removeAllProductBadges();
@@ -6188,14 +6265,22 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 mutations.forEach((mutation) => {
                     mutation.addedNodes.forEach((node) => {
                         if (node.nodeType === 1) { // Element node
-                            // Check if new product links were added
+                            // Skip our own badges to avoid self-triggering
+                            if (node.classList && (
+                                node.classList.contains('cp-product-id-badge') ||
+                                node.classList.contains('cp-cpb-decoration-badge')
+                            )) {
+                                return;
+                            }
+                            // Check if new product links or deferred QuickFilter card contents were added
                             if (node.querySelectorAll && (
                                 node.querySelectorAll('a[href*="/+"]').length > 0 ||
                                 node.querySelectorAll('a[href*="/business/product-"]').length > 0 ||
                                 node.querySelectorAll('a[href*="/b2c/product-"]').length > 0 ||
                                 node.querySelectorAll('.design-item-wrapper[data-id]').length > 0 ||
                                 node.querySelectorAll('.category_thumb[data-design-id]').length > 0 ||
-                                node.querySelectorAll('.container-design.uucd-design').length > 0
+                                node.querySelectorAll('.container-design.uucd-design').length > 0 ||
+                                node.querySelectorAll('.container-favorite-icon, .thumb_img_wrapper, [data-init-favorite]').length > 0
                             )) {
                                 shouldUpdate = true;
                             }
@@ -6208,7 +6293,12 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                                 node.classList.contains('ornament-thumbs') ||
                                 node.classList.contains('container-pla') ||
                                 node.classList.contains('container-design') ||
-                                node.classList.contains('pla-list')
+                                node.classList.contains('pla-list') ||
+                                node.classList.contains('thumb_img_wrapper') ||
+                                node.classList.contains('quickview') ||
+                                node.classList.contains('container-favorite-icon') ||
+                                node.classList.contains('btn_fav') ||
+                                node.classList.contains('btn_unfav')
                             )) {
                                 shouldUpdate = true;
                             }
@@ -6240,14 +6330,15 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 });
                 
                 if (shouldUpdate) {
-                    setTimeout(() => {
+                    clearTimeout(badgeMutationDebounceTimer);
+                    badgeMutationDebounceTimer = setTimeout(() => {
                         displayProductIdsOnListPage().catch(err => console.error('Error displaying product IDs:', err));
                         displayCpbProductBadges().catch(err => console.error('Error displaying CPB product IDs:', err));
                         displayStiusProductBadges().catch(err => console.error('Error displaying STI product IDs:', err));
                         displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                         displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
                         displayCategoryFilterIds();
-                    }, 300);
+                    }, 200);
                 }
             }
         });
@@ -6256,6 +6347,19 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             childList: true,
             subtree: true
         });
+
+        // Re-check badge corner placement after lazy-loaded cards unpack on scroll
+        let badgeScrollRepositionTimer = null;
+        window.addEventListener('scroll', () => {
+            if (isCartPage() || isCpDesignYourOwnPage()) return;
+            if (!(isStiusBadgePage() || isPhotoBadgePage() || isPcrusBadgePage() || isCpProductBadgePage() || isCpbBadgePage())) {
+                return;
+            }
+            clearTimeout(badgeScrollRepositionTimer);
+            badgeScrollRepositionTimer = setTimeout(() => {
+                repositionExistingListBadges();
+            }, 250);
+        }, { passive: true });
         
         // Also re-run on URL changes
         let lastUrl = window.location.href;
