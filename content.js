@@ -1972,6 +1972,11 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         return null;
     }
     
+    // CYO landing page (not a product list) — e.g. /make/design-your-own
+    function isCpDesignYourOwnPage() {
+        return /\/make\/design-your-own(?:\/|$|\?)/i.test(window.location.pathname);
+    }
+
     // Function to check if we're on a product list page
     function isProductListPage() {
         const currentUrl = window.location.href;
@@ -1980,6 +1985,10 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         //    Example: https://cafus-master.pre.planetart.com/+oven-mitts
         // 2. URL contains /make/xxx (CYO product category pages)
         //    Example: https://www.cafepress.com/make/custom-kids-hoodies
+        // Exclude /make/design-your-own — marketing/CYO landing, not a PLP
+        if (isCpDesignYourOwnPage()) {
+            return false;
+        }
         const isPlusPattern = /\/\+[^/]+/.test(currentUrl);
         const hasProductId = /\/\+[^,]*,\d+/.test(currentUrl);
         const isMakePattern = /\/make\/[^/]+/.test(currentUrl);
@@ -4912,7 +4921,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     
     // Function to display product IDs on product list page
     async function displayProductIdsOnListPage() {
-        if (isCartPage()) {
+        if (isCartPage() || isCpDesignYourOwnPage()) {
             removeAllProductBadges();
             return;
         }
@@ -5963,7 +5972,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     
     // Initial call and observe for dynamic content
     function initProductListDisplay() {
-        if (isCartPage()) {
+        if (isCartPage() || isCpDesignYourOwnPage()) {
             removeAllProductBadges();
             return;
         }
@@ -6051,7 +6060,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         
         // Observe DOM changes for dynamically loaded products
         const observer = new MutationObserver((mutations) => {
-            if (isCartPage()) {
+            if (isCartPage() || isCpDesignYourOwnPage()) {
                 removeAllProductBadges();
                 return;
             }
@@ -6135,7 +6144,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             const currentUrl = window.location.href;
             if (currentUrl !== lastUrl) {
                 lastUrl = currentUrl;
-                if (isCartPage()) {
+                if (isCartPage() || isCpDesignYourOwnPage()) {
                     removeAllProductBadges();
                     return;
                 }
