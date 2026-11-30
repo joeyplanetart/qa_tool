@@ -2336,6 +2336,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
 
         mountPoint.appendChild(badge);
+        applyListBadgeFavoriteAwarePosition(badge, card);
         return true;
     }
 
@@ -2408,7 +2409,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         addLine('DesignID', item.design_id);
         addLine('DesignGroupID', item.design_group_id);
         addLine('ProductTypeID', item.product_type_id);
-        if (item.product_id !== undefined && item.product_id !== null) {
+        if (item.product_id) {
             addLine('ProductID', item.product_id);
         }
         return lines.join('\n');
@@ -3167,6 +3168,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
 
         mountPoint.appendChild(badge);
+        applyListBadgeFavoriteAwarePosition(badge, card);
         return true;
     }
 
@@ -3953,6 +3955,68 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         return null;
     }
     
+    function getFavoriteControlsInScope(scopeEl) {
+        if (!scopeEl?.querySelectorAll) return [];
+        return Array.from(scopeEl.querySelectorAll(
+            '.container-favorite-icon, input.btn_fav, input.btn_unfav, .btn_fav, .btn_unfav, [id^="btn_fav_"], [class*="favorite-icon"], [data-init-favorite]'
+        ));
+    }
+
+    // Favorite heart on bottom-left (common on QF PLP) → move ID badge to top-left.
+    function isFavoriteControlInBottomLeft(scopeEl) {
+        const controls = getFavoriteControlsInScope(scopeEl);
+        if (controls.length === 0) return false;
+
+        const scopeRect = scopeEl.getBoundingClientRect();
+        const scopeWidth = Math.max(scopeRect.width, 1);
+        const scopeHeight = Math.max(scopeRect.height, 1);
+
+        for (const el of controls) {
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') continue;
+
+            const rect = el.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0 && scopeRect.width > 0 && scopeRect.height > 0) {
+                const leftRatio = (rect.left - scopeRect.left) / scopeWidth;
+                const topRatio = (rect.top - scopeRect.top) / scopeHeight;
+                if (leftRatio <= 0.45 && topRatio >= 0.55) {
+                    return true;
+                }
+            }
+
+            // CSS absolute bottom/left (may be invisible until hover)
+            if (style.position === 'absolute' || style.position === 'fixed') {
+                const bottom = parseFloat(style.bottom);
+                const left = parseFloat(style.left);
+                const top = parseFloat(style.top);
+                const right = parseFloat(style.right);
+                const nearBottom = Number.isFinite(bottom) && bottom <= 80;
+                const nearLeft = Number.isFinite(left) && left <= 80;
+                const notTopAnchored = !Number.isFinite(top) || top > scopeHeight * 0.45;
+                const notRightAnchored = !Number.isFinite(right) || right > 80;
+                if (nearBottom && nearLeft && notTopAnchored && notRightAnchored) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function applyListBadgeFavoriteAwarePosition(badge, scopeEl) {
+        if (!badge) return;
+        if (scopeEl && isFavoriteControlInBottomLeft(scopeEl)) {
+            badge.style.top = '5px';
+            badge.style.bottom = 'auto';
+            badge.style.left = '5px';
+            badge.dataset.badgeCorner = 'top-left';
+        } else {
+            badge.style.bottom = '5px';
+            badge.style.top = 'auto';
+            badge.style.left = '5px';
+            badge.dataset.badgeCorner = 'bottom-left';
+        }
+    }
+
     // 统一的商品 ID badge：三处调用点共用样式 / hover / 点击反馈，
     // 差异仅在 badgeClass、显示内容与复制文本（getCopyText）。
     function createProductBadge({ badgeClass, content, enabled, getCopyText }) {
@@ -4139,12 +4203,18 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const selector = '.' + badgeClass;
         if (imageContainer && !imageContainer.querySelector(selector)) {
             imageContainer.appendChild(badge);
+            if (badgeClass === 'cp-product-id-badge') {
+                applyListBadgeFavoriteAwarePosition(badge, productContainer || imageContainer);
+            }
         } else if (link && link.parentElement && !link.parentElement.querySelector(selector)) {
             const parent = link.parentElement;
             if (window.getComputedStyle(parent).position === 'static') {
                 parent.style.position = 'relative';
             }
             parent.appendChild(badge);
+            if (badgeClass === 'cp-product-id-badge') {
+                applyListBadgeFavoriteAwarePosition(badge, productContainer || parent);
+            }
         }
     }
     
@@ -5808,6 +5878,10 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 const existingBadge = imageContainer.querySelector('.cp-product-id-badge');
                 if (!existingBadge) {
                     imageContainer.appendChild(badge);
+                    applyListBadgeFavoriteAwarePosition(
+                        badge,
+                        productContainer || link.closest('.category_thumb, .product-item, .product, [class*="product"]') || imageContainer
+                    );
                 } else {
                     // Badge already exists, don't add duplicate
                     return;
@@ -5827,6 +5901,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                             fallbackContainer.style.position = 'relative';
                         }
                         fallbackContainer.appendChild(badge);
+                        applyListBadgeFavoriteAwarePosition(badge, fallbackContainer);
                     } else {
                         // Badge already exists, don't add duplicate
                         return;
@@ -5843,6 +5918,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                             link.parentNode.insertBefore(wrapper, link);
                             wrapper.appendChild(link);
                             wrapper.appendChild(badge);
+                            applyListBadgeFavoriteAwarePosition(badge, wrapper);
                         } else {
                             // Badge already exists, don't add duplicate
                             return;
