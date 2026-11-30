@@ -2123,8 +2123,16 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
     }
 
+    // QuickFilter PLP family (STI / Gifts / Stocking Shop / Legacy Lane / Baubles)
+    const QF_PLP_BADGE_REGIONS = ['STIUS', 'GIFTS', 'STKUS', 'LLANE', 'BAUUK'];
+
+    function getQfPlpRegion() {
+        const region = CONFIG.detectRegion(window.location.href);
+        return QF_PLP_BADGE_REGIONS.includes(region) ? region : null;
+    }
+
     function isStiusSite() {
-        return CONFIG.detectRegion(window.location.href) === 'STIUS';
+        return getQfPlpRegion() !== null;
     }
 
     function isStiusProductListPage() {
@@ -2135,12 +2143,15 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     function isStiusBadgePage() {
         if (!isStiusSite() || isCartPage()) return false;
         if (document.getElementById('category_thumb_wrapper')) return true;
+        if (document.getElementById('qf-designs-data')) return true;
 
         const scripts = document.querySelectorAll('script');
         for (const scriptEl of scripts) {
             const content = scriptEl.textContent || scriptEl.innerHTML || '';
             if (content.includes('QFDATAJSON') &&
-                (content.includes('category_thumb_wrapper') || content.includes('ornament-thumbs'))) {
+                (content.includes('category_thumb_wrapper') ||
+                    content.includes('ornament-thumbs') ||
+                    content.includes('"items"'))) {
                 return true;
             }
         }
@@ -2211,6 +2222,41 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             return stiusQfItemsLookupCache;
         }
 
+        // UUCD / modern QF pages embed JSON in #qf-designs-data (no QFDATAJSON assign).
+        try {
+            const qfDataEl = document.getElementById('qf-designs-data');
+            if (qfDataEl?.textContent) {
+                const parsed = JSON.parse(qfDataEl.textContent);
+                const built = buildStiusQfItemsFromData(parsed);
+                if (built.lookup.size > 0) {
+                    stiusQfItemsLookupCache = built.lookup;
+                    return built.lookup;
+                }
+            }
+        } catch (e) {
+            console.log('Error parsing #qf-designs-data:', e);
+        }
+
+        // Prefer parsing inline script text — Pre CSP often blocks injected scripts.
+        try {
+            const scripts = document.querySelectorAll('script:not([src])');
+            for (const scriptEl of scripts) {
+                const content = scriptEl.textContent || scriptEl.innerHTML;
+                if (!content || !content.includes('QFDATAJSON')) continue;
+
+                const parsed = parseJsObjectAssignment(content, 'QFDATAJSON');
+                if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+                    const built = buildStiusQfItemsFromData(parsed);
+                    if (built.lookup.size > 0) {
+                        stiusQfItemsLookupCache = built.lookup;
+                        return built.lookup;
+                    }
+                }
+            }
+        } catch (e) {
+            console.log('Error parsing QF PLP QFDATAJSON from script tags:', e);
+        }
+
         try {
             const script = document.createElement('script');
             script.textContent = `
@@ -2253,26 +2299,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 }
             }
         } catch (e) {
-            console.log('Error loading STI QFDATAJSON via injection:', e);
-        }
-
-        try {
-            const scripts = document.querySelectorAll('script');
-            for (const scriptEl of scripts) {
-                const content = scriptEl.textContent || scriptEl.innerHTML;
-                if (!content || !content.includes('QFDATAJSON')) continue;
-
-                const parsed = parseJsObjectAssignment(content, 'QFDATAJSON');
-                if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
-                    const built = buildStiusQfItemsFromData(parsed);
-                    if (built.lookup.size > 0) {
-                        stiusQfItemsLookupCache = built.lookup;
-                        return built.lookup;
-                    }
-                }
-            }
-        } catch (e) {
-            console.log('Error parsing STI QFDATAJSON from script tags:', e);
+            console.log('Error loading QF PLP QFDATAJSON via injection:', e);
         }
 
         stiusQfItemsLookupCache = new Map();
@@ -2420,16 +2447,16 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const productCards = getStiusBadgeProductCards();
 
         if (productCards.length === 0) {
-            console.log('STI badges: no product cards found yet');
+            console.log('QF PLP badges: no product cards found yet');
             return;
         }
 
         if (!lookup || lookup.size === 0) {
-            console.log('STI badges: QFDATAJSON not ready yet');
-            return;
+            console.log('QF PLP badges: QF data not ready yet — falling back to DesignID from cards');
         }
 
         const processedProducts = new Set();
+        const region = getQfPlpRegion() || 'STIUS';
 
         productCards.forEach(card => {
             const designId = card.getAttribute('data-design-id');
@@ -2440,12 +2467,14 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 return;
             }
 
-            let item = lookup.get(String(designId));
+            let item = lookup?.get(String(designId));
             if (!item) {
                 const link = card.querySelector('.thumb_wrapper a[href], a[href]');
                 item = link ? findStiusItemForLink(link, lookup) : null;
             }
-            if (!item) return;
+            if (!item) {
+                item = { design_id: designId };
+            }
 
             const badgeContent = buildStiusBadgeContent(item);
             if (!badgeContent) return;
@@ -2456,7 +2485,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             }
         });
 
-        console.log(`STI PLP: processed ${processedProducts.size} product badges`);
+        console.log(`${region} PLP: processed ${processedProducts.size} product badges`);
     }
 
     function isPhotoSite() {
@@ -2514,6 +2543,20 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     function loadPhotoQfDataLookup() {
         if (photoQfItemsLookupCache) {
             return photoQfItemsLookupCache;
+        }
+
+        try {
+            const qfDataEl = document.getElementById('qf-designs-data');
+            if (qfDataEl?.textContent) {
+                const parsed = JSON.parse(qfDataEl.textContent);
+                const lookup = buildPhotoQfLookupFromData(parsed);
+                if (lookup.size > 0) {
+                    photoQfItemsLookupCache = lookup;
+                    return lookup;
+                }
+            }
+        } catch (e) {
+            console.log('Error parsing PA #qf-designs-data:', e);
         }
 
         // Prefer parsing inline script text — PA Pre CSP blocks injected scripts.

@@ -29,7 +29,11 @@ const CONFIG = {
         PMALLUS: 'pmallus',
         TRUS: 'trus',
         PHOTOUS: 'photo',
-        STIUS: 'stius'
+        STIUS: 'stius',
+        GIFTS: 'gifts',
+        STKUS: 'stkus',
+        LLANE: 'llane',
+        BAUUK: 'bauuk'
     },
     
     // Frontend site domains by region and environment
@@ -97,6 +101,30 @@ const CONFIG = {
                 STAGE: `${this.REGION_PREFIX.STIUS}-${branch}.${this.BASE_DOMAIN.STAGE}`,
                 LIVE: 'www.simplytoimpress.com',
                 LIVE_ALT: 'simplytoimpress.com'
+            },
+            GIFTS: {
+                PRE: `${this.REGION_PREFIX.GIFTS}-${branch}.${this.BASE_DOMAIN.PRE}`,
+                STAGE: `${this.REGION_PREFIX.GIFTS}-${branch}.${this.BASE_DOMAIN.STAGE}`,
+                LIVE: 'www.gifts.com',
+                LIVE_ALT: 'gifts.com'
+            },
+            STKUS: {
+                PRE: `${this.REGION_PREFIX.STKUS}-${branch}.${this.BASE_DOMAIN.PRE}`,
+                STAGE: `${this.REGION_PREFIX.STKUS}-${branch}.${this.BASE_DOMAIN.STAGE}`,
+                LIVE: 'www.stockingshop.com',
+                LIVE_ALT: 'stockingshop.com'
+            },
+            LLANE: {
+                PRE: `${this.REGION_PREFIX.LLANE}-${branch}.${this.BASE_DOMAIN.PRE}`,
+                STAGE: `${this.REGION_PREFIX.LLANE}-${branch}.${this.BASE_DOMAIN.STAGE}`,
+                LIVE: 'www.legacylane.com',
+                LIVE_ALT: 'legacylane.com'
+            },
+            BAUUK: {
+                PRE: `${this.REGION_PREFIX.BAUUK}-${branch}.${this.BASE_DOMAIN.PRE}`,
+                STAGE: `${this.REGION_PREFIX.BAUUK}-${branch}.${this.BASE_DOMAIN.STAGE}`,
+                LIVE: 'www.baubles.co.uk',
+                LIVE_ALT: 'baubles.co.uk'
             }
         };
     },
@@ -141,7 +169,11 @@ const CONFIG = {
         PMALLUS: '9',
         TRUS: '106',
         PHOTOUS: '2',
-        STIUS: '1'
+        STIUS: '1',
+        GIFTS: '161',
+        STKUS: '165',
+        LLANE: '160',
+        BAUUK: '168'
     },
     
     // Admin API endpoints
@@ -191,6 +223,14 @@ const CONFIG = {
             /^photo-.*\.stage\.planetart\.com$/,
             /^stius-.*\.pre\.planetart\.com$/,
             /^stius-.*\.stage\.planetart\.com$/,
+            /^gifts-.*\.pre\.planetart\.com$/,
+            /^gifts-.*\.stage\.planetart\.com$/,
+            /^stkus-.*\.pre\.planetart\.com$/,
+            /^stkus-.*\.stage\.planetart\.com$/,
+            /^llane-.*\.pre\.planetart\.com$/,
+            /^llane-.*\.stage\.planetart\.com$/,
+            /^bauuk-.*\.pre\.planetart\.com$/,
+            /^bauuk-.*\.stage\.planetart\.com$/,
             /^(www\.)?cafepress\.com$/,
             /^(www\.)?cafepress\.ca$/,
             /^(www\.)?cafepress\.co\.uk$/,
@@ -199,7 +239,11 @@ const CONFIG = {
             /^(www\.)?personalizationmall\.com$/,
             /^(www\.)?thingsremembered\.com$/,
             /^(www\.)?photoaffections\.com$/,
-            /^(www\.)?simplytoimpress\.com$/
+            /^(www\.)?simplytoimpress\.com$/,
+            /^(www\.)?gifts\.com$/,
+            /^(www\.)?stockingshop\.com$/,
+            /^(www\.)?legacylane\.com$/,
+            /^(www\.)?baubles\.co\.uk$/
         ];
         
         return supportedPatterns.some(pattern => pattern.test(hostname));
@@ -226,6 +270,10 @@ const CONFIG = {
         const pcrusPattern = /^pcrus-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const stiusPattern = /^stius-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const photoPattern = /^photo-([^.]+)\.(pre|stage)\.planetart\.com$/;
+        const giftsPattern = /^gifts-([^.]+)\.(pre|stage)\.planetart\.com$/;
+        const stkusPattern = /^stkus-([^.]+)\.(pre|stage)\.planetart\.com$/;
+        const llanePattern = /^llane-([^.]+)\.(pre|stage)\.planetart\.com$/;
+        const bauukPattern = /^bauuk-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const adminPattern = /^admin-([^.]+)\.(pre|stage)\.planetart\.com$/;
         
         let match = hostname.match(preStagePattern);
@@ -249,6 +297,26 @@ const CONFIG = {
         }
 
         match = hostname.match(photoPattern);
+        if (match) {
+            return match[1];
+        }
+
+        match = hostname.match(giftsPattern);
+        if (match) {
+            return match[1];
+        }
+
+        match = hostname.match(stkusPattern);
+        if (match) {
+            return match[1];
+        }
+
+        match = hostname.match(llanePattern);
+        if (match) {
+            return match[1];
+        }
+
+        match = hostname.match(bauukPattern);
         if (match) {
             return match[1];
         }
@@ -513,6 +581,30 @@ const CONFIG = {
             /simplytoimpress\.com/.test(url)) {
             return 'STIUS';
         }
+
+        // GIFTS (Gifts.com)
+        if (/gifts-[^.]+\.(pre|stage)\.planetart\.com/.test(url) ||
+            /(^|[/.])gifts\.com(\/|$)/.test(url)) {
+            return 'GIFTS';
+        }
+
+        // STKUS (Stocking Shop US)
+        if (/stkus-[^.]+\.(pre|stage)\.planetart\.com/.test(url) ||
+            /stockingshop\.com/.test(url)) {
+            return 'STKUS';
+        }
+
+        // LLANE (Legacy Lane)
+        if (/llane-[^.]+\.(pre|stage)\.planetart\.com/.test(url) ||
+            /legacylane\.com/.test(url)) {
+            return 'LLANE';
+        }
+
+        // BAUUK (Baubles UK)
+        if (/bauuk-[^.]+\.(pre|stage)\.planetart\.com/.test(url) ||
+            /baubles\.co\.uk/.test(url)) {
+            return 'BAUUK';
+        }
         
         // Check for pre/stage environment domains with any branch name
         if (/cafus-[^.]+\.(pre|stage)\.planetart\.com/.test(url) || 
@@ -552,6 +644,10 @@ const CONFIG = {
         if (region === 'TRUS') return 'TR';
         if (region === 'PHOTOUS') return 'PA';
         if (region === 'STIUS') return 'STIUS';
+        if (region === 'GIFTS') return 'GIFTS';
+        if (region === 'STKUS') return 'STKUS';
+        if (region === 'LLANE') return 'LLANE';
+        if (region === 'BAUUK') return 'BAUUK';
         return 'CAF' + region;
     },
     
