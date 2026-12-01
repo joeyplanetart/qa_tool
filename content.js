@@ -2126,8 +2126,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
     }
 
-    // QuickFilter PLP family (STI / Gifts / Stocking Shop / Legacy Lane / Baubles)
-    const QF_PLP_BADGE_REGIONS = ['STIUS', 'GIFTS', 'STKUS', 'LLANE', 'BAUUK'];
+    // QuickFilter PLP family (STI / Gifts / Stocking Shop / Legacy Lane / Baubles / PCRUS)
+    const QF_PLP_BADGE_REGIONS = ['STIUS', 'GIFTS', 'STKUS', 'LLANE', 'BAUUK', 'PCRUS'];
 
     function getQfPlpRegion() {
         const region = CONFIG.detectRegion(window.location.href);
@@ -2484,7 +2484,10 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 item = { design_id: designId };
             }
 
-            const badgeContent = buildStiusBadgeContent(item);
+            let badgeContent = buildStiusBadgeContent(item);
+            if (region === 'PCRUS' && badgeContent) {
+                badgeContent += `\nSiteID: ${CONFIG.getSiteId('PCRUS')}`;
+            }
             if (!badgeContent) return;
 
             const badge = createListPageProductBadge(badgeContent, badgeEnabled);
