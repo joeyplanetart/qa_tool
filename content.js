@@ -2994,17 +2994,17 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 ">Product Info</div>
         `;
 
-        html += createInfoItem('Design ID:', formatProductInfoField(info.design_id ?? result.designId));
-        html += createInfoItem('Related Design ID:', formatProductInfoField(info.related_design_id));
-        html += createInfoItem('Product ID:', formatProductInfoField(info.product_id ?? result.cpProductId));
-        html += createInfoItem('Option ID:', formatProductInfoField(info.option_id ?? defaultDesign?.option_id));
-        html += createInfoItem('Design SKU:', formatProductInfoField(info.design_sku));
-        html += createInfoItem('Category ID:', formatProductInfoField(info.category_id));
-        html += createInfoItem('Product Type ID:', formatProductInfoField(info.product_type_id));
-        html += createInfoItem('Design Group ID:', formatProductInfoField(info.design_group_id));
-        html += createInfoItem('SKU ID:', formatProductInfoField(info.sku_id ?? defaultDesign?.sku_id));
-        html += createInfoItem('Variant ID:', formatProductInfoField(info.variant_id ?? defaultDesign?.variant_id));
-        html += createInfoItem('PDP ID:', formatProductInfoField(info.pdp_id ?? defaultDesign?.pdp_id));
+        html += createInfoItemFromField('Design ID:', info.design_id ?? result.designId);
+        html += createInfoItemFromField('Related Design ID:', info.related_design_id);
+        html += createInfoItemFromField('Product ID:', info.product_id ?? result.cpProductId);
+        html += createInfoItemFromField('Option ID:', info.option_id ?? defaultDesign?.option_id);
+        html += createInfoItemFromField('Design SKU:', info.design_sku);
+        html += createInfoItemFromField('Category ID:', info.category_id);
+        html += createInfoItemFromField('Product Type ID:', info.product_type_id);
+        html += createInfoItemFromField('Design Group ID:', info.design_group_id);
+        html += createInfoItemFromField('SKU ID:', info.sku_id ?? defaultDesign?.sku_id);
+        html += createInfoItemFromField('Variant ID:', info.variant_id ?? defaultDesign?.variant_id);
+        html += createInfoItemFromField('PDP ID:', info.pdp_id ?? defaultDesign?.pdp_id);
 
         if (info.is_out_of_stock !== undefined) {
             const stockStatus = info.is_out_of_stock ? 'Out of Stock' : 'In Stock';
@@ -3038,14 +3038,14 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 ">Product Info</div>
         `;
 
-        html += createInfoItem('Design ID:', formatProductInfoField(info.design_id ?? result.designId));
-        html += createInfoItem('Option ID:', formatProductInfoField(info.option_id ?? result.cpProductId));
-        html += createInfoItem('Category ID:', formatProductInfoField(info.category_id));
-        html += createInfoItem('Theme ID:', formatProductInfoField(info.theme_id));
-        html += createInfoItem('Product Type ID:', formatProductInfoField(info.product_type_id));
-        html += createInfoItem('Design Group ID:', formatProductInfoField(info.design_group_id));
-        html += createInfoItem('Variant ID:', formatProductInfoField(info.variant_id));
-        html += createInfoItem('Product ID:', formatProductInfoField(info.product_id));
+        html += createInfoItemFromField('Design ID:', info.design_id ?? result.designId);
+        html += createInfoItemFromField('Option ID:', info.option_id ?? result.cpProductId);
+        html += createInfoItemFromField('Category ID:', info.category_id);
+        html += createInfoItemFromField('Theme ID:', info.theme_id);
+        html += createInfoItemFromField('Product Type ID:', info.product_type_id);
+        html += createInfoItemFromField('Design Group ID:', info.design_group_id);
+        html += createInfoItemFromField('Variant ID:', info.variant_id);
+        html += createInfoItemFromField('Product ID:', info.product_id);
         html += createInfoItem('Site ID:', CONFIG.getSiteId('PHOTOUS'));
         html += `</div>`;
         return html;
@@ -4743,6 +4743,21 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         if (value === undefined || value === null) return 'Not found';
         return value === '' ? 'N/A' : String(value);
     }
+
+    function createInfoItemFromField(label, rawValue) {
+        const formatted = formatProductInfoField(rawValue);
+        if (formatted === 'Not found') {
+            return '';
+        }
+        return createInfoItem(label, formatted);
+    }
+
+    function createInfoItemUnlessNotFound(label, displayValue) {
+        if (displayValue === 'Not found') {
+            return '';
+        }
+        return createInfoItem(label, displayValue);
+    }
     
     function extractCpbProductInfoFromOptions(fullObject) {
         if (!fullObject) return null;
@@ -4783,13 +4798,13 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         
         const cpbInfo = extractCpbProductInfoFromOptions(result.productsData?.full_object);
         
-        html += createInfoItem('Category ID:', formatProductInfoField(cpbInfo?.category_id ?? result.productsData?.category_id));
-        html += createInfoItem('Design ID:', formatProductInfoField(cpbInfo?.design_id ?? result.designId));
-        html += createInfoItem('Product ID:', formatProductInfoField(cpbInfo?.product_id ?? result.cpProductId));
-        html += createInfoItem('Option ID:', formatProductInfoField(cpbInfo?.option_id));
-        html += createInfoItem('Product Type ID:', formatProductInfoField(cpbInfo?.product_type_id));
-        html += createInfoItem('sku_id:', formatProductInfoField(cpbInfo?.sku_id));
-        html += createInfoItem('Design Group ID:', formatProductInfoField(cpbInfo?.design_group_id));
+        html += createInfoItemFromField('Category ID:', cpbInfo?.category_id ?? result.productsData?.category_id);
+        html += createInfoItemFromField('Design ID:', cpbInfo?.design_id ?? result.designId);
+        html += createInfoItemFromField('Product ID:', cpbInfo?.product_id ?? result.cpProductId);
+        html += createInfoItemFromField('Option ID:', cpbInfo?.option_id);
+        html += createInfoItemFromField('Product Type ID:', cpbInfo?.product_type_id);
+        html += createInfoItemFromField('sku_id:', cpbInfo?.sku_id);
+        html += createInfoItemFromField('Design Group ID:', cpbInfo?.design_group_id);
         html += createInfoItem('Site ID:', CONFIG.getSiteId('CPB'));
         
         html += `</div>`;
@@ -4869,12 +4884,12 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 ">Product Info</div>
         `;
 
-        html += createInfoItem('Item #:', formatProductInfoField(info.item_sku));
-        html += createInfoItem('Product ID:', formatProductInfoField(info.product_id ?? result.cpProductId));
-        html += createInfoItem('Item ID:', formatProductInfoField(info.item_id ?? result.designId));
-        html += createInfoItem('Category ID:', formatProductInfoField(info.category_id));
-        html += createInfoItem('Store ID:', formatProductInfoField(info.store_id));
-        html += createInfoItem('SDEST ID:', formatProductInfoField(info.sdest_id));
+        html += createInfoItemFromField('Item #:', info.item_sku);
+        html += createInfoItemFromField('Product ID:', info.product_id ?? result.cpProductId);
+        html += createInfoItemFromField('Item ID:', info.item_id ?? result.designId);
+        html += createInfoItemFromField('Category ID:', info.category_id);
+        html += createInfoItemFromField('Store ID:', info.store_id);
+        html += createInfoItemFromField('SDEST ID:', info.sdest_id);
         html += createInfoItem('Site ID:', region ? CONFIG.getSiteId(region) : 'N/A');
         html += `</div>`;
         return html;
@@ -4909,23 +4924,23 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             result.productsData
         );
 
-        html += createInfoItem('Item #:', formatProductInfoField(pcrusInfo?.item_number));
-        html += createInfoItem('Category ID:', formatProductInfoField(pcrusInfo?.category_id ?? result.productsData?.category_id));
-        html += createInfoItem('Design ID:', formatProductInfoField(pcrusInfo?.design_id ?? result.designId));
-        html += createInfoItem('Related Design ID:', formatProductInfoField(pcrusInfo?.related_design_id));
-        html += createInfoItem('Active Design ID:', formatProductInfoField(pcrusInfo?.active_design_id));
-        html += createInfoItem('Product ID:', formatProductInfoField(pcrusInfo?.product_id ?? result.cpProductId));
-        html += createInfoItem('Option ID:', formatProductInfoField(pcrusInfo?.option_id));
-        html += createInfoItem('Product Type ID:', formatProductInfoField(pcrusInfo?.product_type_id));
-        html += createInfoItem('SKU ID:', formatProductInfoField(pcrusInfo?.sku_id));
-        html += createInfoItem('Variant ID:', formatProductInfoField(pcrusInfo?.variant_id));
-        html += createInfoItem('Die Cut ID:', formatProductInfoField(pcrusInfo?.die_cut_id));
-        html += createInfoItem('Theme ID:', formatProductInfoField(pcrusInfo?.theme_id));
-        html += createInfoItem('Design Group ID:', formatProductInfoField(pcrusInfo?.design_group_id));
-        html += createInfoItem('PDP ID:', formatProductInfoField(pcrusInfo?.pdp_id));
-        html += createInfoItem('PC Product ID:', formatProductInfoField(pcrusInfo?.pc_product_id));
-        html += createInfoItem('Vendor Item Code:', formatProductInfoField(pcrusInfo?.vendor_item_code));
-        html += createInfoItem('SKU:', formatProductInfoField(pcrusInfo?.sku));
+        html += createInfoItemFromField('Item #:', pcrusInfo?.item_number);
+        html += createInfoItemFromField('Category ID:', pcrusInfo?.category_id ?? result.productsData?.category_id);
+        html += createInfoItemFromField('Design ID:', pcrusInfo?.design_id ?? result.designId);
+        html += createInfoItemFromField('Related Design ID:', pcrusInfo?.related_design_id);
+        html += createInfoItemFromField('Active Design ID:', pcrusInfo?.active_design_id);
+        html += createInfoItemFromField('Product ID:', pcrusInfo?.product_id ?? result.cpProductId);
+        html += createInfoItemFromField('Option ID:', pcrusInfo?.option_id);
+        html += createInfoItemFromField('Product Type ID:', pcrusInfo?.product_type_id);
+        html += createInfoItemFromField('SKU ID:', pcrusInfo?.sku_id);
+        html += createInfoItemFromField('Variant ID:', pcrusInfo?.variant_id);
+        html += createInfoItemFromField('Die Cut ID:', pcrusInfo?.die_cut_id);
+        html += createInfoItemFromField('Theme ID:', pcrusInfo?.theme_id);
+        html += createInfoItemFromField('Design Group ID:', pcrusInfo?.design_group_id);
+        html += createInfoItemFromField('PDP ID:', pcrusInfo?.pdp_id);
+        html += createInfoItemFromField('PC Product ID:', pcrusInfo?.pc_product_id);
+        html += createInfoItemFromField('Vendor Item Code:', pcrusInfo?.vendor_item_code);
+        html += createInfoItemFromField('SKU:', pcrusInfo?.sku);
 
         if (pcrusInfo?.is_out_of_stock !== undefined) {
             const stockStatus = pcrusInfo.is_out_of_stock ? 'Out of Stock' : 'In Stock';
@@ -5007,7 +5022,11 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
 
         const push = (label, value, link) => {
-            fields.push({ label, value: formatProductInfoField(value), link: link || null });
+            const formatted = formatProductInfoField(value);
+            if (formatted === 'Not found') {
+                return;
+            }
+            fields.push({ label, value: formatted, link: link || null });
         };
 
         if (isCpbPdp) {
@@ -8501,79 +8520,41 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                         `<a href="${result.designerLink}" target="_blank" style="color: #ffeb3b; text-decoration: underline;">${result.designerName}</a>` :
                         result.designerName;
                     productInfoHtml += createInfoItem('Designer:', designerValue);
-                } else {
-                    productInfoHtml += createInfoItem('Designer:', 'Not found');
                 }
                 
-                // DesignId
-                if (result.designId) {
-                    productInfoHtml += createInfoItem('DesignId:', result.designId);
-                } else {
-                    productInfoHtml += createInfoItem('DesignId:', 'Not found');
-                }
+                productInfoHtml += createInfoItemFromField('DesignId:', result.designId);
                 
                 // Product data
                 if (result.productsData) {
-                    if (result.productsData.category_id !== undefined) {
-                        productInfoHtml += createInfoItem('Category ID:', result.productsData.category_id || 'N/A');
-                    } else {
-                        productInfoHtml += createInfoItem('Category ID:', 'Not found');
-                    }
+                    productInfoHtml += createInfoItemFromField('Category ID:', result.productsData.category_id);
                     
                     if (result.productsData.is_out_of_stock !== undefined) {
                         const stockStatus = result.productsData.is_out_of_stock ? 'Out of Stock' : 'In Stock';
                         const stockColor = result.productsData.is_out_of_stock ? '#e74c3c' : '#27ae60';
                         productInfoHtml += createInfoItem('Stock:', `<span style="color: ${stockColor};">${stockStatus}</span>`);
-                    } else {
-                        productInfoHtml += createInfoItem('Stock:', 'Not found');
                     }
-                    
-                } else {
-                    productInfoHtml += createInfoItem('Category ID:', 'Not found');
-                    productInfoHtml += createInfoItem('Stock:', 'Not found'); 
                 }
                 
-                // CP Product Type - ONLY from default_design path
-                let cpProductType = 'Not found';
-                
-                if (result.productsData && 
-                    result.productsData.full_object && 
-                    result.productsData.full_object.default_design && 
-                    result.productsData.full_object.default_design.cp_product_type_no !== undefined) {
-                    cpProductType = (result.productsData.full_object.default_design.cp_product_type_no !== null) ? 
-                                   result.productsData.full_object.default_design.cp_product_type_no : 'N/A';
-                    console.log('✅ Found CP Product Type from default_design:', cpProductType);
+                const defaultDesign = result.productsData?.full_object?.default_design;
+                const defaultSku = result.productsData?.full_object?.default_sku;
+                if (defaultDesign?.cp_product_type_no !== undefined) {
+                    console.log('✅ Found CP Product Type from default_design:', defaultDesign.cp_product_type_no);
                 }
-                
-                productInfoHtml += createInfoItem('CP Product Type:', cpProductType);
-                
-                // Default Overlay ID - ONLY from default_design path
-                let defaultOverlayId = 'Not found';
-                
-                if (result.productsData && 
-                    result.productsData.full_object && 
-                    result.productsData.full_object.default_design && 
-                    result.productsData.full_object.default_design.default_overlay_id !== undefined) {
-                    defaultOverlayId = (result.productsData.full_object.default_design.default_overlay_id !== null) ? 
-                                      result.productsData.full_object.default_design.default_overlay_id : 'N/A';
-                    console.log('✅ Found Default Overlay ID from default_design:', defaultOverlayId);
+                productInfoHtml += createInfoItemFromField(
+                    'CP Product Type:',
+                    defaultDesign?.cp_product_type_no
+                );
+                if (defaultDesign?.default_overlay_id !== undefined) {
+                    console.log('✅ Found Default Overlay ID from default_design:', defaultDesign.default_overlay_id);
                 }
-                
-                productInfoHtml += createInfoItem('Default Overlay ID:', defaultOverlayId);
-                
-                // Option ID - ONLY from default_sku path
-                let optionId = 'Not found';
-                
-                if (result.productsData && 
-                    result.productsData.full_object && 
-                    result.productsData.full_object.default_sku && 
-                    result.productsData.full_object.default_sku.option_id !== undefined) {
-                    optionId = (result.productsData.full_object.default_sku.option_id !== null) ? 
-                              result.productsData.full_object.default_sku.option_id : 'N/A';
-                    console.log('✅ Found Option ID from default_sku:', optionId);
+                productInfoHtml += createInfoItemFromField(
+                    'Default Overlay ID:',
+                    defaultDesign?.default_overlay_id
+                );
+                if (defaultSku?.option_id !== undefined) {
+                    console.log('✅ Found Option ID from default_sku:', defaultSku.option_id);
                 }
-                
-                productInfoHtml += createInfoItem('Option ID:', optionId);
+                productInfoHtml += createInfoItemFromField('Option ID:', defaultSku?.option_id);
                 
                 // Site ID - Hardcoded based on site type
                 let siteId = 'Not found';
@@ -8586,7 +8567,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     console.log(`✅ Detected region ${region}, Site ID:`, siteId);
                 }
                 
-                productInfoHtml += createInfoItem('Site ID:', siteId);
+                productInfoHtml += createInfoItemUnlessNotFound('Site ID:', siteId);
                 
                 // SKU ID - ONLY from default_sku path
                 let skuId = 'Not found';
@@ -8600,7 +8581,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     console.log('✅ Found SKU ID from default_sku:', skuId);
                 }
                 
-                productInfoHtml += createInfoItem('SKU ID:', skuId);
+                productInfoHtml += createInfoItemUnlessNotFound('SKU ID:', skuId);
                 
                 // Default Global sku - ONLY from default_sku path
                 let defaultGlobalSku = 'Not found';
@@ -8614,7 +8595,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     console.log('✅ Found Default Global sku from default_sku:', defaultGlobalSku);
                 }
                 
-                productInfoHtml += createInfoItem('Default Global sku:', defaultGlobalSku);
+                productInfoHtml += createInfoItemUnlessNotFound('Default Global sku:', defaultGlobalSku);
                 
                 // Vendor ID - ONLY from default_sku path
                 let vendorId = 'Not found';
@@ -8628,7 +8609,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     console.log('✅ Found Vendor ID from default_sku:', vendorId);
                 }
                 
-                productInfoHtml += createInfoItem('Vendor ID:', vendorId);
+                productInfoHtml += createInfoItemUnlessNotFound('Vendor ID:', vendorId);
                 
                 // Seller ID (Customer ID) - from default_design, fallback to product_design_objects[designId]
                 let sellerId = 'Not found';
@@ -8650,7 +8631,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     }
                 }
                 
-                productInfoHtml += createInfoItem('Seller ID (Customer ID):', sellerId);
+                productInfoHtml += createInfoItemUnlessNotFound('Seller ID (Customer ID):', sellerId);
                 
                 // Store ID - from default_design, fallback to product_design_objects[designId]
                 let storeId = 'Not found';
@@ -8672,7 +8653,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     }
                 }
                 
-                productInfoHtml += createInfoItem('Store ID:', storeId);
+                productInfoHtml += createInfoItemUnlessNotFound('Store ID:', storeId);
                 
                 // SW Product ID - from full_object.product_id
                 let swProductId = 'Not found';
@@ -8685,7 +8666,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     console.log('✅ Found SW Product ID from full_object:', swProductId);
                 }
                 
-                productInfoHtml += createInfoItem('SW Product ID:', swProductId);
+                productInfoHtml += createInfoItemUnlessNotFound('SW Product ID:', swProductId);
                 
                 // Is Virtual - from full_object.is_virtual (convert 0/1 to False/True)
                 let isVirtual = 'Not found';
@@ -8704,14 +8685,12 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     console.log('✅ Found Is Virtual from full_object:', virtualValue, '→ displaying as:', isVirtual);
                 }
                 
-                productInfoHtml += createInfoItem('Is Virtual:', isVirtual);
+                productInfoHtml += createInfoItemUnlessNotFound('Is Virtual:', isVirtual);
                 
                 // Product Image ID - extracted from page HTML /dd/number pattern
                 if (result.productImageId) {
                     productInfoHtml += createInfoItem('Product Image ID:', result.productImageId);
                     console.log('Displaying Product Image ID from HTML extraction:', result.productImageId);
-                } else {
-                    productInfoHtml += createInfoItem('Product Image ID:', 'Not found');
                 }
                 
                 // CP Product ID - prioritize URL extraction over JavaScript object
@@ -8721,9 +8700,6 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 } else if (result.productsData && result.productsData.cp_product_id !== undefined) {
                     productInfoHtml += createInfoItem('CP Product ID:', result.productsData.cp_product_id || 'N/A');
                     console.log('Using CP Product ID from JavaScript object:', result.productsData.cp_product_id);
-                } else {
-                    productInfoHtml += createInfoItem('CP Product ID:', 'Not found');
-                    console.log('CP Product ID not found in URL or JavaScript object');
                 }
                 
                 // Close product info card
