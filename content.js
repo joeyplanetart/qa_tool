@@ -254,7 +254,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 console.log('Extracted PCRUS Design ID from URL:', extractedData.designId);
             }
             const beacon = readPhotoPageViewBeacon();
-            if (beacon?.product_id != null && !extractedData.cpProductId) {
+            if (beacon?.product_id != null && Number(beacon.product_id) !== 0 && !extractedData.cpProductId) {
                 extractedData.cpProductId = String(beacon.product_id);
             }
             if (beacon?.design_id != null && !extractedData.designId) {
@@ -3089,16 +3089,28 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         return beacon?.page_type === 'pdp' && /^\/b2c\//i.test(window.location.pathname);
     }
 
+    function isPcrusDesignProductDetailPage() {
+        if (!isPcrusSite() || isCartPage()) return false;
+        if (/^\/design-\d+\/?$/i.test(window.location.pathname)) {
+            return true;
+        }
+        const beacon = readPhotoPageViewBeacon();
+        return beacon?.page_type === 'pdp' && /^\/design-\d+\/?$/i.test(window.location.pathname);
+    }
+
     function isPcrusProductDetailPage() {
         if (!isPcrusSite() || isCartPage()) return false;
         return isPcrusUcdProductDetailPage() ||
             isPcrusB2cProductDetailPage() ||
+            isPcrusDesignProductDetailPage() ||
             isPmallLegacyProductDetailPage();
     }
 
     function isPcrusBadgePage() {
         if (getAcquiredB2cRegion() !== 'PCRUS' || isCartPage()) return false;
-        return isPcrusUcdProductDetailPage() || isPcrusB2cProductDetailPage();
+        return isPcrusUcdProductDetailPage() ||
+            isPcrusB2cProductDetailPage() ||
+            isPcrusDesignProductDetailPage();
     }
 
     function parsePmallLegacyProductUrl(url) {
@@ -3176,6 +3188,75 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         return null;
     }
 
+    function readPcrusDetailOptionsFromScriptTags() {
+        const scripts = document.querySelectorAll('script:not([src])');
+        for (const scriptEl of scripts) {
+            const parsed = parseJsObjectAssignment(scriptEl.textContent, 'detail_options');
+            if (parsed?.design_id != null) {
+                return parsed;
+            }
+        }
+        return null;
+    }
+
+    function readPcrusCordialDetailDataParams() {
+        const scripts = document.querySelectorAll('script:not([src])');
+        for (const scriptEl of scripts) {
+            const parsed = parseJsObjectAssignment(scriptEl.textContent, 'cordialDetailDataParams');
+            if (parsed?.design_id != null) {
+                return parsed;
+            }
+        }
+        return null;
+    }
+
+    function extractPcrusDesignCardInfoFromPage() {
+        const detailOptions = readPcrusDetailOptionsFromScriptTags();
+        const cordial = readPcrusCordialDetailDataParams();
+        const beacon = readPhotoPageViewBeacon();
+        const urlParsed = parsePcrusProductLink(window.location.href);
+
+        const designId = detailOptions?.design_id ??
+            cordial?.design_id ??
+            beacon?.design_id ??
+            urlParsed?.design_id;
+        if (designId == null) {
+            return null;
+        }
+
+        const productId = detailOptions?.product_id ?? cordial?.product_id ?? beacon?.product_id;
+        return {
+            platform: 'pcrus-design-card',
+            design_id: designId,
+            category_id: detailOptions?.category_id ?? cordial?.category_id ?? beacon?.category_id,
+            product_id: productId != null && Number(productId) !== 0 ? productId : null,
+            option_id: detailOptions?.option_id,
+            product_type_id: detailOptions?.product_type_id,
+            variant_id: detailOptions?.variant_id,
+            die_cut_id: detailOptions?.die_cut_id,
+            theme_id: detailOptions?.theme_id ?? beacon?.theme_id,
+            min_qty: detailOptions?.min_qty
+        };
+    }
+
+    function enrichPcrusDesignCardExtractedData(extractedData, cardInfo) {
+        if (!cardInfo || !extractedData) return;
+
+        extractedData.designId = String(cardInfo.design_id);
+        if (cardInfo.product_id != null && Number(cardInfo.product_id) !== 0) {
+            extractedData.cpProductId = String(cardInfo.product_id);
+        }
+
+        extractedData.productsData = {
+            ...(extractedData.productsData || {}),
+            ...cardInfo,
+            full_object: {
+                ...(extractedData.productsData?.full_object || {}),
+                ...cardInfo
+            }
+        };
+    }
+
     function readPcrusPageDesignId() {
         try {
             const script = document.createElement('script');
@@ -3216,7 +3297,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         } else if (defaultSku.design_id != null && !extractedData.designId) {
             extractedData.designId = String(defaultSku.design_id);
         }
-        if (options.product_id != null) {
+        if (options.product_id != null && Number(options.product_id) !== 0) {
             extractedData.cpProductId = String(options.product_id);
         }
 
@@ -3242,7 +3323,21 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
 
         const options = extractedData.productsData?.full_object || readProductOptionsFromPageContext();
         if (options && options.platform !== 'pmall-legacy') {
-            enrichPcrusFromProductOptions(extractedData, options);
+            if (options.default_sku || options.product_designs || options.is_b2c) {
+                enrichPcrusFromProductOptions(extractedData, options);
+            } else if (options.design_id != null) {
+                enrichPcrusDesignCardExtractedData(extractedData, {
+                    ...options,
+                    platform: options.platform || 'pcrus-design-card'
+                });
+            }
+        }
+
+        if (isPcrusDesignProductDetailPage()) {
+            const cardInfo = extractPcrusDesignCardInfoFromPage();
+            if (cardInfo) {
+                enrichPcrusDesignCardExtractedData(extractedData, cardInfo);
+            }
         }
 
         const pcrusParsed = parsePcrusProductLink(extractedData.url || window.location.href);
@@ -3263,6 +3358,14 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 return {
                     product_id: b2cMatch[1],
                     design_id: b2cMatch[2],
+                    item_number: null
+                };
+            }
+            const designMatch = path.match(/^\/design-(\d+)\/?$/i);
+            if (designMatch) {
+                return {
+                    product_id: null,
+                    design_id: designMatch[1],
                     item_number: null
                 };
             }
@@ -4696,6 +4799,24 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     function extractPcrusProductInfoFromOptions(fullObject, productsDataWrapper) {
         if (!fullObject) return null;
 
+        if (fullObject.design_id != null &&
+            !fullObject.default_sku &&
+            !fullObject.product_designs &&
+            (fullObject.platform === 'pcrus-design-card' || fullObject.option_id != null)) {
+            return {
+                design_id: fullObject.design_id,
+                category_id: fullObject.category_id,
+                product_id: fullObject.product_id,
+                option_id: fullObject.option_id,
+                product_type_id: fullObject.product_type_id,
+                variant_id: fullObject.variant_id,
+                die_cut_id: fullObject.die_cut_id,
+                theme_id: fullObject.theme_id,
+                min_qty: fullObject.min_qty,
+                item_number: productsDataWrapper?.pcrus_item_number
+            };
+        }
+
         const defaultSku = fullObject.default_sku || {};
         const defaultDesign = fullObject.default_design || defaultSku.design || {};
         const urlParsed = parsePcrusProductLink(window.location.href);
@@ -4797,6 +4918,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         html += createInfoItem('Option ID:', formatProductInfoField(pcrusInfo?.option_id));
         html += createInfoItem('Product Type ID:', formatProductInfoField(pcrusInfo?.product_type_id));
         html += createInfoItem('SKU ID:', formatProductInfoField(pcrusInfo?.sku_id));
+        html += createInfoItem('Variant ID:', formatProductInfoField(pcrusInfo?.variant_id));
+        html += createInfoItem('Die Cut ID:', formatProductInfoField(pcrusInfo?.die_cut_id));
+        html += createInfoItem('Theme ID:', formatProductInfoField(pcrusInfo?.theme_id));
         html += createInfoItem('Design Group ID:', formatProductInfoField(pcrusInfo?.design_group_id));
         html += createInfoItem('PDP ID:', formatProductInfoField(pcrusInfo?.pdp_id));
         html += createInfoItem('PC Product ID:', formatProductInfoField(pcrusInfo?.pc_product_id));
@@ -4953,6 +5077,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             push('Option ID', pcrusInfo?.option_id);
             push('Product Type ID', pcrusInfo?.product_type_id);
             push('SKU ID', pcrusInfo?.sku_id);
+            push('Variant ID', pcrusInfo?.variant_id);
+            push('Die Cut ID', pcrusInfo?.die_cut_id);
+            push('Theme ID', pcrusInfo?.theme_id);
             push('Design Group ID', pcrusInfo?.design_group_id);
             push('PDP ID', pcrusInfo?.pdp_id);
             push('PC Product ID', pcrusInfo?.pc_product_id);
@@ -5023,7 +5150,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const currentUrl = window.location.href;
         // CP product detail: /+xxx,yyy
         // CPB product detail: /business/product-{productId}-design-{designId} or /business/product-{productId}?did={designId}
-        // PCRUS product detail: /product/{slug}-{itemNumber} or /b2c/product-{productId}-design-{designId}
+        // PCRUS product detail: /product/{slug}-{itemNumber}, /b2c/product-{productId}-design-{designId}, /design-{designId} (cards)
         // PHOTOUS PDP: product_detail_tool_data / page-view-beacon / *-p-{designId}
         // ISMUS PDP: page-view-beacon pdp / detail_page + product_options
         return /\/\+[^,]*,\d+/.test(currentUrl) ||
