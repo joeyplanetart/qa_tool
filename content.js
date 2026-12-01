@@ -1869,6 +1869,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         if (isIsmusProductDetailPage()) {
             enrichIsmusExtractedData(extractedData);
         }
+        if (isPkpipProductDetailPage()) {
+            enrichPkpipExtractedData(extractedData);
+        }
 
         // Store all extracted data
         if (extractedData.designerName || extractedData.designId || extractedData.cpProductId || extractedData.productsData) {
@@ -2141,8 +2144,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
     }
 
-    // QuickFilter PLP family (STI / Gifts / Stocking Shop / Legacy Lane / Baubles / PCRUS)
-    const QF_PLP_BADGE_REGIONS = ['STIUS', 'GIFTS', 'STKUS', 'LLANE', 'BAUUK', 'PCRUS'];
+    // QuickFilter PLP family (STI / Gifts / Stocking Shop / Legacy Lane / Baubles / PCRUS / PKPIP)
+    const QF_PLP_BADGE_REGIONS = ['STIUS', 'GIFTS', 'STKUS', 'LLANE', 'BAUUK', 'PCRUS', 'PKPIP'];
 
     function getQfPlpRegion() {
         const region = CONFIG.detectRegion(window.location.href);
@@ -2500,8 +2503,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             }
 
             let badgeContent = buildStiusBadgeContent(item);
-            if (region === 'PCRUS' && badgeContent) {
-                badgeContent += `\nSiteID: ${CONFIG.getSiteId('PCRUS')}`;
+            if ((region === 'PCRUS' || region === 'PKPIP') && badgeContent) {
+                badgeContent += `\nSiteID: ${CONFIG.getSiteId(region)}`;
             }
             if (!badgeContent) return;
 
@@ -3013,6 +3016,145 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
 
         html += createInfoItem('Site ID:', CONFIG.getSiteId('ISMUS'));
+        html += `</div>`;
+        return html;
+    }
+
+    function isPkpipSite() {
+        return CONFIG.detectRegion(window.location.href) === 'PKPIP';
+    }
+
+    function parsePkpipProductLink(href) {
+        if (!href) return null;
+        try {
+            const path = new URL(href, window.location.origin).pathname;
+            const match = path.match(/-design-(\d+)-pid-(\d+)/i);
+            if (match) {
+                return { design_id: match[1], pid: match[2] };
+            }
+        } catch (e) {
+            return null;
+        }
+        return null;
+    }
+
+    function isPkpipProductDetailPage() {
+        if (!isPkpipSite() || isCartPage()) return false;
+
+        if (/-design-\d+-pid-\d+/i.test(window.location.pathname)) {
+            return true;
+        }
+
+        const beacon = readPhotoPageViewBeacon();
+        if (beacon?.page_type === 'pdp') {
+            return true;
+        }
+
+        return document.body?.classList.contains('details_page') ||
+            document.body?.classList.contains('b2c_detail_page');
+    }
+
+    function extractPkpipProductInfoFromPage() {
+        const options = parseProductOptionsFromScriptTags() || readProductOptionsFromPageContext();
+        const beacon = readPhotoPageViewBeacon();
+        const urlParsed = parsePkpipProductLink(window.location.href);
+        if (!options && !beacon && !urlParsed) {
+            return null;
+        }
+
+        const defaultSku = options?.default_sku || {};
+        const designId = options?.related_design_id ??
+            beacon?.design_id ??
+            urlParsed?.design_id ??
+            defaultSku.related_design_id ??
+            defaultSku.design_id;
+
+        return {
+            platform: 'pkpip-us',
+            design_id: designId,
+            related_design_id: options?.related_design_id,
+            product_id: options?.product_id ?? beacon?.product_id,
+            option_id: options?.option_id ?? defaultSku.option_id,
+            sku_id: defaultSku.sku_id,
+            variant_id: options?.variant_id ?? defaultSku.variant_id,
+            design_sku: options?.design_sku,
+            category_id: options?.category_id ?? beacon?.category_id,
+            product_type_id: options?.product_type_id,
+            design_group_id: options?.design_group_id,
+            pdp_id: options?.pdp_id ?? defaultSku.pdp_id,
+            pid: urlParsed?.pid,
+            is_out_of_stock: options?.is_out_of_stock
+        };
+    }
+
+    function isPkpipProductData(result) {
+        return result?.productsData?.platform === 'pkpip-us';
+    }
+
+    function enrichPkpipExtractedData(extractedData) {
+        const pkpipInfo = extractPkpipProductInfoFromPage();
+        if (!pkpipInfo) return extractedData;
+
+        const options = parseProductOptionsFromScriptTags() || readProductOptionsFromPageContext();
+        extractedData.productsData = {
+            ...(extractedData.productsData || {}),
+            ...pkpipInfo,
+            full_object: options || extractedData.productsData?.full_object || pkpipInfo
+        };
+
+        if (pkpipInfo.design_id != null) {
+            extractedData.designId = String(pkpipInfo.design_id);
+        }
+        if (pkpipInfo.product_id != null) {
+            extractedData.cpProductId = String(pkpipInfo.product_id);
+        }
+        return extractedData;
+    }
+
+    function buildPkpipProductInfoHtml(result) {
+        const info = result.productsData || {};
+        const fullObject = info.full_object && typeof info.full_object === 'object' ? info.full_object : null;
+        const defaultSku = fullObject?.default_sku || {};
+
+        let html = `
+            <div id="floating-product-info-card" style="
+                background: rgba(255, 255, 255, 0.1);
+                border-radius: 8px;
+                overflow: hidden;
+                margin-bottom: 10px;
+                padding: 10px 15px;
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            ">
+                <div style="
+                    font-size: 14px;
+                    font-weight: bold;
+                    margin-bottom: 8px;
+                    color: #ffeb3b;
+                    text-align: left;
+                ">Product Info</div>
+        `;
+
+        html += createInfoItemFromField('Design ID:', info.design_id ?? result.designId);
+        html += createInfoItemFromField('Related Design ID:', info.related_design_id);
+        html += createInfoItemFromField('Product ID:', info.product_id ?? result.cpProductId);
+        html += createInfoItemFromField('URL PID:', info.pid);
+        html += createInfoItemFromField('Option ID:', info.option_id ?? defaultSku.option_id);
+        html += createInfoItemFromField('Design SKU:', info.design_sku);
+        html += createInfoItemFromField('Category ID:', info.category_id);
+        html += createInfoItemFromField('Product Type ID:', info.product_type_id);
+        html += createInfoItemFromField('Design Group ID:', info.design_group_id);
+        html += createInfoItemFromField('SKU ID:', info.sku_id ?? defaultSku.sku_id);
+        html += createInfoItemFromField('Variant ID:', info.variant_id ?? defaultSku.variant_id);
+        html += createInfoItemFromField('PDP ID:', info.pdp_id ?? defaultSku.pdp_id);
+
+        if (info.is_out_of_stock !== undefined) {
+            const stockStatus = info.is_out_of_stock ? 'Out of Stock' : 'In Stock';
+            const stockColor = info.is_out_of_stock ? '#e74c3c' : '#27ae60';
+            html += createInfoItem('Stock:', `<span style="color: ${stockColor};">${stockStatus}</span>`);
+        }
+
+        html += createInfoItem('Site ID:', CONFIG.getSiteId('PKPIP'));
         html += `</div>`;
         return html;
     }
@@ -4963,6 +5105,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const isPcrusPdp = isPcrusProductDetailPage();
         const isPhotoPdp = isPhotoProductDetailPage();
         const isIsmusPdp = isIsmusProductDetailPage();
+        const isPkpipPdp = isPkpipProductDetailPage();
         return currentUrl.match(/\/\+[^/]*,\d+/) !== null ||
             currentUrl.match(/\/mf\/\d+\/[^?]*\?productId=\d+/) !== null ||
             currentUrl.match(/\/mf\/\d+\/[^?]*\?fromProductId=\d+/) !== null ||
@@ -4971,7 +5114,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             isCpbPdp ||
             isPcrusPdp ||
             isPhotoPdp ||
-            isIsmusPdp;
+            isIsmusPdp ||
+            isPkpipPdp;
     }
 
     function buildProductInfoSnapshot(result, currentUrl) {
@@ -4980,6 +5124,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const isPcrusPdp = isPcrusProductDetailPage();
         const isPhotoPdp = isPhotoProductDetailPage();
         const isIsmusPdp = isIsmusProductDetailPage();
+        const isPkpipPdp = isPkpipProductDetailPage();
         const isProductPage = isProductPageUrl(url);
         const fields = [];
 
@@ -4994,6 +5139,11 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 result.cpProductId
             ) : isIsmusPdp ? (
                 isIsmusProductData(result) ||
+                result.designId ||
+                result.cpProductId ||
+                (result.productsData && result.productsData.full_object)
+            ) : isPkpipPdp ? (
+                isPkpipProductData(result) ||
                 result.designId ||
                 result.cpProductId ||
                 (result.productsData && result.productsData.full_object)
@@ -5069,6 +5219,26 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 push('Stock', info.is_out_of_stock ? 'Out of Stock' : 'In Stock');
             }
             push('Site ID', CONFIG.getSiteId('ISMUS'));
+        } else if (isPkpipPdp) {
+            const info = result.productsData || {};
+            const fullObject = info.full_object && typeof info.full_object === 'object' ? info.full_object : null;
+            const defaultSku = fullObject?.default_sku || {};
+            push('Design ID', info.design_id ?? result.designId);
+            push('Related Design ID', info.related_design_id);
+            push('Product ID', info.product_id ?? result.cpProductId);
+            push('URL PID', info.pid);
+            push('Option ID', info.option_id ?? defaultSku.option_id);
+            push('Design SKU', info.design_sku);
+            push('Category ID', info.category_id);
+            push('Product Type ID', info.product_type_id);
+            push('Design Group ID', info.design_group_id);
+            push('SKU ID', info.sku_id ?? defaultSku.sku_id);
+            push('Variant ID', info.variant_id ?? defaultSku.variant_id);
+            push('PDP ID', info.pdp_id ?? defaultSku.pdp_id);
+            if (info.is_out_of_stock !== undefined) {
+                push('Stock', info.is_out_of_stock ? 'Out of Stock' : 'In Stock');
+            }
+            push('Site ID', CONFIG.getSiteId('PKPIP'));
         } else if (isPcrusPdp && isPmallLegacyProductData(result)) {
             const legacy = result.productsData || {};
             const region = getAcquiredB2cRegion();
@@ -5172,11 +5342,13 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         // PCRUS product detail: /product/{slug}-{itemNumber}, /b2c/product-{productId}-design-{designId}, /design-{designId} (cards)
         // PHOTOUS PDP: product_detail_tool_data / page-view-beacon / *-p-{designId}
         // ISMUS PDP: page-view-beacon pdp / detail_page + product_options
+        // PKPIP PDP: *-design-{id}-pid-{id} / details_page + product_options
         return /\/\+[^,]*,\d+/.test(currentUrl) ||
             isCpbProductDetailPage() ||
             isPcrusProductDetailPage() ||
             isPhotoProductDetailPage() ||
-            isIsmusProductDetailPage();
+            isIsmusProductDetailPage() ||
+            isPkpipProductDetailPage();
     }
     
     let lastDefaultSkuFingerprint = null;
@@ -8426,6 +8598,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             const isPcrusPdp = isPcrusProductDetailPage();
             const isPhotoPdp = isPhotoProductDetailPage();
             const isIsmusPdp = isIsmusProductDetailPage();
+            const isPkpipPdp = isPkpipProductDetailPage();
             const isProductPage = currentUrl.match(/\/\+[^/]*,\d+/) !== null || 
                                   currentUrl.match(/\/mf\/\d+\/[^?]*\?productId=\d+/) !== null ||
                                   currentUrl.match(/\/mf\/\d+\/[^?]*\?fromProductId=\d+/) !== null ||
@@ -8434,7 +8607,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                                   isCpbPdp ||
                                   isPcrusPdp ||
                                   isPhotoPdp ||
-                                  isIsmusPdp;
+                                  isIsmusPdp ||
+                                  isPkpipPdp;
             
             // Check if we have valid product data (not just "Not found")
             const hasValidProductData = isProductPage && result && (
@@ -8448,6 +8622,11 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     result.cpProductId
                 ) : isIsmusPdp ? (
                     isIsmusProductData(result) ||
+                    result.designId ||
+                    result.cpProductId ||
+                    (result.productsData && result.productsData.full_object)
+                ) : isPkpipPdp ? (
+                    isPkpipProductData(result) ||
                     result.designId ||
                     result.cpProductId ||
                     (result.productsData && result.productsData.full_object)
@@ -8491,6 +8670,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     productInfoHtml += buildPhotoProductInfoHtml(result);
                 } else if (isIsmusPdp) {
                     productInfoHtml += buildIsmusProductInfoHtml(result);
+                } else if (isPkpipPdp) {
+                    productInfoHtml += buildPkpipProductInfoHtml(result);
                 } else if (isPcrusPdp) {
                     productInfoHtml += buildPcrusProductInfoHtml(result);
                 } else {

@@ -34,7 +34,8 @@ const CONFIG = {
         GIFTS: 'gifts',
         STKUS: 'stkus',
         LLANE: 'llane',
-        BAUUK: 'bauuk'
+        BAUUK: 'bauuk',
+        PKPIP: 'pkpip'
     },
     
     // Frontend site domains by region and environment
@@ -132,6 +133,12 @@ const CONFIG = {
                 STAGE: `${this.REGION_PREFIX.BAUUK}-${branch}.${this.BASE_DOMAIN.STAGE}`,
                 LIVE: 'www.baubles.co.uk',
                 LIVE_ALT: 'baubles.co.uk'
+            },
+            PKPIP: {
+                PRE: `${this.REGION_PREFIX.PKPIP}-${branch}.${this.BASE_DOMAIN.PRE}`,
+                STAGE: `${this.REGION_PREFIX.PKPIP}-${branch}.${this.BASE_DOMAIN.STAGE}`,
+                LIVE: 'www.parkerandpip.com',
+                LIVE_ALT: 'parkerandpip.com'
             }
         };
     },
@@ -181,7 +188,8 @@ const CONFIG = {
         GIFTS: '161',
         STKUS: '165',
         LLANE: '160',
-        BAUUK: '168'
+        BAUUK: '168',
+        PKPIP: '162'
     },
     
     // Admin API endpoints
@@ -241,6 +249,8 @@ const CONFIG = {
             /^llane-.*\.stage\.planetart\.com$/,
             /^bauuk-.*\.pre\.planetart\.com$/,
             /^bauuk-.*\.stage\.planetart\.com$/,
+            /^pkpip-.*\.pre\.planetart\.com$/,
+            /^pkpip-.*\.stage\.planetart\.com$/,
             /^(www\.)?cafepress\.com$/,
             /^(www\.)?cafepress\.ca$/,
             /^(www\.)?cafepress\.co\.uk$/,
@@ -254,7 +264,8 @@ const CONFIG = {
             /^(www\.)?gifts\.com$/,
             /^(www\.)?stockingshop\.com$/,
             /^(www\.)?legacylane\.com$/,
-            /^(www\.)?baubles\.co\.uk$/
+            /^(www\.)?baubles\.co\.uk$/,
+            /^(www\.)?parkerandpip\.com$/
         ];
         
         return supportedPatterns.some(pattern => pattern.test(hostname));
@@ -286,6 +297,7 @@ const CONFIG = {
         const stkusPattern = /^stkus-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const llanePattern = /^llane-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const bauukPattern = /^bauuk-([^.]+)\.(pre|stage)\.planetart\.com$/;
+        const pkpipPattern = /^pkpip-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const adminPattern = /^admin-([^.]+)\.(pre|stage)\.planetart\.com$/;
         
         let match = hostname.match(preStagePattern);
@@ -334,6 +346,11 @@ const CONFIG = {
         }
 
         match = hostname.match(bauukPattern);
+        if (match) {
+            return match[1];
+        }
+
+        match = hostname.match(pkpipPattern);
         if (match) {
             return match[1];
         }
@@ -628,6 +645,12 @@ const CONFIG = {
             /baubles\.co\.uk/.test(url)) {
             return 'BAUUK';
         }
+
+        // PKPIP (Parker & Pip)
+        if (/pkpip-[^.]+\.(pre|stage)\.planetart\.com/.test(url) ||
+            /(?:^|\/\/|\.)parkerandpip\.com(?:[\/:?#]|$)/.test(url)) {
+            return 'PKPIP';
+        }
         
         // Check for pre/stage environment domains with any branch name
         if (/cafus-[^.]+\.(pre|stage)\.planetart\.com/.test(url) || 
@@ -672,6 +695,7 @@ const CONFIG = {
         if (region === 'STKUS') return 'STKUS';
         if (region === 'LLANE') return 'LLANE';
         if (region === 'BAUUK') return 'BAUUK';
+        if (region === 'PKPIP') return 'PKPIP';
         return 'CAF' + region;
     },
     
