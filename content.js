@@ -1851,6 +1851,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         if (isPhotoProductDetailPage()) {
             enrichPhotoExtractedData(extractedData);
         }
+        if (isIsmusProductDetailPage()) {
+            enrichIsmusExtractedData(extractedData);
+        }
 
         // Store all extracted data
         if (extractedData.designerName || extractedData.designId || extractedData.cpProductId || extractedData.productsData) {
@@ -2861,6 +2864,141 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         return extractedData;
     }
 
+    function parseProductOptionsFromScriptTags() {
+        const scripts = document.querySelectorAll('script:not([src])');
+        for (const script of scripts) {
+            const parsed = parseJsObjectAssignment(script.textContent, 'product_options');
+            if (parsed && (parsed.product_id != null || parsed.related_design_id != null)) {
+                return parsed;
+            }
+        }
+        return null;
+    }
+
+    function readIsmusProductOptions() {
+        const fromScript = parseProductOptionsFromScriptTags();
+        if (fromScript) return fromScript;
+        return readProductOptionsFromPageContext();
+    }
+
+    function isIsmusProductDetailPage() {
+        if (CONFIG.detectRegion(window.location.href) !== 'ISMUS' || isCartPage()) return false;
+
+        const beacon = readPhotoPageViewBeacon();
+        if (beacon?.page_type === 'pdp') return true;
+
+        if (document.body?.classList.contains('detail_page')) return true;
+        return !!document.querySelector('.detail_page .product-details-left');
+    }
+
+    function getIsmusDefaultProductDesign(options) {
+        const designs = options?.product_designs;
+        if (!designs || typeof designs !== 'object') return null;
+
+        for (const key of Object.keys(designs)) {
+            const entry = designs[key];
+            if (entry?.is_default === 1) return entry;
+        }
+        const keys = Object.keys(designs);
+        return keys.length ? designs[keys[0]] : null;
+    }
+
+    function extractIsmusProductInfoFromPage() {
+        const options = readIsmusProductOptions();
+        const beacon = readPhotoPageViewBeacon();
+        if (!options && !beacon) return null;
+
+        const defaultDesign = options ? getIsmusDefaultProductDesign(options) : null;
+        const designId = options?.related_design_id ?? beacon?.design_id ?? defaultDesign?.design_id;
+
+        return {
+            platform: 'ism-us',
+            design_id: designId,
+            related_design_id: options?.related_design_id ?? beacon?.design_id,
+            product_id: options?.product_id ?? beacon?.product_id,
+            option_id: defaultDesign?.option_id,
+            sku_id: defaultDesign?.sku_id,
+            variant_id: defaultDesign?.variant_id,
+            design_sku: options?.design_sku,
+            category_id: options?.category_id ?? beacon?.category_id,
+            product_type_id: options?.product_type_id,
+            design_group_id: options?.design_group_id,
+            pdp_id: options?.pdp_id ?? defaultDesign?.pdp_id,
+            is_out_of_stock: options?.is_out_of_stock
+        };
+    }
+
+    function isIsmusProductData(result) {
+        return result?.productsData?.platform === 'ism-us';
+    }
+
+    function enrichIsmusExtractedData(extractedData) {
+        const ismusInfo = extractIsmusProductInfoFromPage();
+        if (!ismusInfo) return extractedData;
+
+        const options = readIsmusProductOptions();
+        extractedData.productsData = {
+            ...(extractedData.productsData || {}),
+            ...ismusInfo,
+            full_object: options || extractedData.productsData?.full_object || ismusInfo
+        };
+
+        if (ismusInfo.design_id != null) {
+            extractedData.designId = String(ismusInfo.design_id);
+        }
+        if (ismusInfo.product_id != null) {
+            extractedData.cpProductId = String(ismusInfo.product_id);
+        }
+        return extractedData;
+    }
+
+    function buildIsmusProductInfoHtml(result) {
+        const info = result.productsData || {};
+        const fullObject = info.full_object && typeof info.full_object === 'object' ? info.full_object : null;
+        const defaultDesign = fullObject ? getIsmusDefaultProductDesign(fullObject) : null;
+
+        let html = `
+            <div id="floating-product-info-card" style="
+                background: rgba(255, 255, 255, 0.1);
+                border-radius: 8px;
+                overflow: hidden;
+                margin-bottom: 10px;
+                padding: 10px 15px;
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+            ">
+                <div style="
+                    font-size: 14px;
+                    font-weight: bold;
+                    margin-bottom: 8px;
+                    color: #ffeb3b;
+                    text-align: left;
+                ">Product Info</div>
+        `;
+
+        html += createInfoItem('Design ID:', formatProductInfoField(info.design_id ?? result.designId));
+        html += createInfoItem('Related Design ID:', formatProductInfoField(info.related_design_id));
+        html += createInfoItem('Product ID:', formatProductInfoField(info.product_id ?? result.cpProductId));
+        html += createInfoItem('Option ID:', formatProductInfoField(info.option_id ?? defaultDesign?.option_id));
+        html += createInfoItem('Design SKU:', formatProductInfoField(info.design_sku));
+        html += createInfoItem('Category ID:', formatProductInfoField(info.category_id));
+        html += createInfoItem('Product Type ID:', formatProductInfoField(info.product_type_id));
+        html += createInfoItem('Design Group ID:', formatProductInfoField(info.design_group_id));
+        html += createInfoItem('SKU ID:', formatProductInfoField(info.sku_id ?? defaultDesign?.sku_id));
+        html += createInfoItem('Variant ID:', formatProductInfoField(info.variant_id ?? defaultDesign?.variant_id));
+        html += createInfoItem('PDP ID:', formatProductInfoField(info.pdp_id ?? defaultDesign?.pdp_id));
+
+        if (info.is_out_of_stock !== undefined) {
+            const stockStatus = info.is_out_of_stock ? 'Out of Stock' : 'In Stock';
+            const stockColor = info.is_out_of_stock ? '#e74c3c' : '#27ae60';
+            html += createInfoItem('Stock:', `<span style="color: ${stockColor};">${stockStatus}</span>`);
+        }
+
+        html += createInfoItem('Site ID:', CONFIG.getSiteId('ISMUS'));
+        html += `</div>`;
+        return html;
+    }
+
     function buildPhotoProductInfoHtml(result) {
         const info = result.productsData || {};
         let html = `
@@ -3244,6 +3382,83 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         });
 
         console.log(`PCRUS EXPLORE MORE GIFTS: processed ${processedProducts.size} product badges`);
+    }
+
+    function isIsmBadgePage() {
+        if (CONFIG.detectRegion(window.location.href) !== 'ISMUS' || isCartPage()) return false;
+        return !!document.querySelector('#designs-products-list, .detail_page .product-details-left, .hp-product-grid__card');
+    }
+
+    function getIsmImageDesignId(image) {
+        const url = image?.getAttribute('src') || image?.getAttribute('data-gallery-src') || '';
+        return url.match(/\/ucd\/\d+\/(\d+)\//)?.[1] ||
+            url.match(/\/rest\/pub\/designs\/(\d+)\/sampleImage/i)?.[1] || null;
+    }
+
+    function attachIsmBadge(mountPoint, content, enabled) {
+        if (!mountPoint || !content) return;
+        const existing = mountPoint.querySelector('.cp-product-id-badge');
+        if (existing) {
+            if (existing.dataset.badgeContent !== content) {
+                existing.dataset.badgeContent = content;
+                existing.textContent = content;
+            }
+            return;
+        }
+        if (window.getComputedStyle(mountPoint).position === 'static') {
+            mountPoint.style.position = 'relative';
+        }
+        const badge = createListPageProductBadge(content, enabled);
+        badge.dataset.badgeContent = content;
+        mountPoint.appendChild(badge);
+    }
+
+    async function displayIsmProductBadges() {
+        if (!isIsmBadgePage()) return;
+        const enabled = await isBadgeDisplayEnabled();
+        if (!enabled) {
+            updateBadgeVisibility(false);
+            return;
+        }
+
+        const siteId = CONFIG.getSiteId('ISMUS');
+        document.querySelectorAll('#designs-products-list .item.product[data-design-id]').forEach(card => {
+            const designId = card.getAttribute('data-design-id');
+            attachIsmBadge(card.querySelector('.product-thumb-wrapper'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
+        });
+
+        document.querySelectorAll('.hp-product-grid__card').forEach(card => {
+            const image = card.querySelector('.hp-product-grid__image');
+            const designId = getIsmImageDesignId(image);
+            if (designId) {
+                attachIsmBadge(card.querySelector('.hp-product-grid__media'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
+            }
+        });
+
+        const mainImage = document.querySelector('.detail_page .product-details-left #swiper-view');
+        if (mainImage) {
+            const options = readProductOptionsFromPageContext();
+            const productId = options?.product_id;
+            const designId = options?.related_design_id ||
+                getIsmImageDesignId(mainImage.querySelector('.swiper-slide img'));
+            const sku = document.querySelector('.detail_page #sku')?.textContent?.trim() || options?.design_sku;
+            const lines = [];
+            if (designId) lines.push(`DesignID: ${designId}`);
+            if (productId) lines.push(`ProductID: ${productId}`);
+            if (sku) lines.push(`SKU: ${sku}`);
+            if (lines.length) {
+                lines.push(`SiteID: ${siteId}`);
+                attachIsmBadge(mainImage, lines.join('\n'), enabled);
+            }
+        }
+
+        document.querySelectorAll('.detail_page .product-recommend .product-item').forEach(card => {
+            const image = card.querySelector('.product-image-photo');
+            const designId = getIsmImageDesignId(image);
+            if (designId) {
+                attachIsmBadge(card.querySelector('.product-image-wrapper'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
+            }
+        });
     }
 
     function parseJsArrayAssignment(content, variableName) {
@@ -4563,6 +4778,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const isCpbPdp = isCpbProductDetailPage();
         const isPcrusPdp = isPcrusProductDetailPage();
         const isPhotoPdp = isPhotoProductDetailPage();
+        const isIsmusPdp = isIsmusProductDetailPage();
         return currentUrl.match(/\/\+[^/]*,\d+/) !== null ||
             currentUrl.match(/\/mf\/\d+\/[^?]*\?productId=\d+/) !== null ||
             currentUrl.match(/\/mf\/\d+\/[^?]*\?fromProductId=\d+/) !== null ||
@@ -4570,7 +4786,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             currentUrl.match(/\/shopdetail\/[^/]+\.\d+/) !== null ||
             isCpbPdp ||
             isPcrusPdp ||
-            isPhotoPdp;
+            isPhotoPdp ||
+            isIsmusPdp;
     }
 
     function buildProductInfoSnapshot(result, currentUrl) {
@@ -4578,6 +4795,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const isCpbPdp = isCpbProductDetailPage();
         const isPcrusPdp = isPcrusProductDetailPage();
         const isPhotoPdp = isPhotoProductDetailPage();
+        const isIsmusPdp = isIsmusProductDetailPage();
         const isProductPage = isProductPageUrl(url);
         const fields = [];
 
@@ -4590,6 +4808,11 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 isPhotoProductData(result) ||
                 result.designId ||
                 result.cpProductId
+            ) : isIsmusPdp ? (
+                isIsmusProductData(result) ||
+                result.designId ||
+                result.cpProductId ||
+                (result.productsData && result.productsData.full_object)
             ) : isPcrusPdp ? (
                 (result.productsData && result.productsData.full_object) ||
                 result.designId ||
@@ -4639,6 +4862,25 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             push('Variant ID', info.variant_id);
             push('Product ID', info.product_id);
             push('Site ID', CONFIG.getSiteId('PHOTOUS'));
+        } else if (isIsmusPdp) {
+            const info = result.productsData || {};
+            const fullObject = info.full_object && typeof info.full_object === 'object' ? info.full_object : null;
+            const defaultDesign = fullObject ? getIsmusDefaultProductDesign(fullObject) : null;
+            push('Design ID', info.design_id ?? result.designId);
+            push('Related Design ID', info.related_design_id);
+            push('Product ID', info.product_id ?? result.cpProductId);
+            push('Option ID', info.option_id ?? defaultDesign?.option_id);
+            push('Design SKU', info.design_sku);
+            push('Category ID', info.category_id);
+            push('Product Type ID', info.product_type_id);
+            push('Design Group ID', info.design_group_id);
+            push('SKU ID', info.sku_id ?? defaultDesign?.sku_id);
+            push('Variant ID', info.variant_id ?? defaultDesign?.variant_id);
+            push('PDP ID', info.pdp_id ?? defaultDesign?.pdp_id);
+            if (info.is_out_of_stock !== undefined) {
+                push('Stock', info.is_out_of_stock ? 'Out of Stock' : 'In Stock');
+            }
+            push('Site ID', CONFIG.getSiteId('ISMUS'));
         } else if (isPcrusPdp && isPmallLegacyProductData(result)) {
             const legacy = result.productsData || {};
             const region = getAcquiredB2cRegion();
@@ -4735,10 +4977,12 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         // CPB product detail: /business/product-{productId}-design-{designId} or /business/product-{productId}?did={designId}
         // PCRUS product detail: /product/{slug}-{itemNumber}
         // PHOTOUS PDP: product_detail_tool_data / page-view-beacon / *-p-{designId}
+        // ISMUS PDP: page-view-beacon pdp / detail_page + product_options
         return /\/\+[^,]*,\d+/.test(currentUrl) ||
             isCpbProductDetailPage() ||
             isPcrusProductDetailPage() ||
-            isPhotoProductDetailPage();
+            isPhotoProductDetailPage() ||
+            isIsmusProductDetailPage();
     }
     
     let lastDefaultSkuFingerprint = null;
@@ -6172,7 +6416,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             return;
         }
         
-        const shouldShowListBadges = isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage();
+        const shouldShowListBadges = isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage();
         
         // Initial check
         if (shouldShowListBadges) {
@@ -6182,6 +6426,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 displayStiusProductBadges().catch(err => console.error('Error displaying STI product IDs:', err));
                 displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                 displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
+                displayIsmProductBadges().catch(err => console.error('Error displaying I See Me product IDs:', err));
                 displayCategoryFilterIds(); // Also display category filter IDs
             }, 1000);
             
@@ -6194,6 +6439,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                         displayStiusProductBadges().catch(err => console.error('Error displaying STI product IDs:', err));
                         displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                         displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
+                        displayIsmProductBadges().catch(err => console.error('Error displaying I See Me product IDs:', err));
                         displayCategoryFilterIds();
                     }, 500);
                 }, { once: true });
@@ -6251,6 +6497,14 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     }, delay);
                 });
             }
+
+            if (isIsmBadgePage()) {
+                [500, 1000, 2000, 4000, 8000].forEach(delay => {
+                    setTimeout(() => {
+                        displayIsmProductBadges().catch(err => console.error('Error displaying I See Me badges:', err));
+                    }, delay);
+                });
+            }
         }
         
         // Observe DOM changes for dynamically loaded products
@@ -6260,7 +6514,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 removeAllProductBadges();
                 return;
             }
-            if (isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage()) {
+            if (isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage()) {
                 let shouldUpdate = false;
                 mutations.forEach((mutation) => {
                     mutation.addedNodes.forEach((node) => {
@@ -6280,6 +6534,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                                 node.querySelectorAll('.design-item-wrapper[data-id]').length > 0 ||
                                 node.querySelectorAll('.category_thumb[data-design-id]').length > 0 ||
                                 node.querySelectorAll('.container-design.uucd-design').length > 0 ||
+                                node.querySelectorAll('#designs-products-list .item.product[data-design-id], .product-recommend .product-item, .hp-product-grid__card').length > 0 ||
                                 node.querySelectorAll('.container-favorite-icon, .thumb_img_wrapper, [data-init-favorite]').length > 0
                             )) {
                                 shouldUpdate = true;
@@ -6297,6 +6552,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                                 node.classList.contains('thumb_img_wrapper') ||
                                 node.classList.contains('quickview') ||
                                 node.classList.contains('container-favorite-icon') ||
+                                node.classList.contains('product-item') ||
+                                node.classList.contains('hp-product-grid__card') ||
+                                (node.classList.contains('product') && node.hasAttribute('data-design-id')) ||
                                 node.classList.contains('btn_fav') ||
                                 node.classList.contains('btn_unfav')
                             )) {
@@ -6337,6 +6595,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                         displayStiusProductBadges().catch(err => console.error('Error displaying STI product IDs:', err));
                         displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                         displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
+                        displayIsmProductBadges().catch(err => console.error('Error displaying I See Me product IDs:', err));
                         displayCategoryFilterIds();
                     }, 200);
                 }
@@ -6371,13 +6630,14 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     removeAllProductBadges();
                     return;
                 }
-                if (isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage()) {
+                if (isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage()) {
                     setTimeout(() => {
                         displayProductIdsOnListPage().catch(err => console.error('Error displaying product IDs:', err));
                         displayCpbProductBadges().catch(err => console.error('Error displaying CPB product IDs:', err));
                         displayStiusProductBadges().catch(err => console.error('Error displaying STI product IDs:', err));
                         displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                         displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
+                        displayIsmProductBadges().catch(err => console.error('Error displaying I See Me product IDs:', err));
                         displayCategoryFilterIds();
                     }, 500);
                 }
@@ -7492,6 +7752,10 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     setTimeout(() => {
                         displayPhotoProductBadges().catch(err => console.error('Error refreshing PA badges:', err));
                     }, 100);
+                } else if (isIsmBadgePage()) {
+                    setTimeout(() => {
+                        displayIsmProductBadges().catch(err => console.error('Error refreshing I See Me badges:', err));
+                    }, 100);
                 }
             });
         });
@@ -7967,6 +8231,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             const isCpbPdp = isCpbProductDetailPage();
             const isPcrusPdp = isPcrusProductDetailPage();
             const isPhotoPdp = isPhotoProductDetailPage();
+            const isIsmusPdp = isIsmusProductDetailPage();
             const isProductPage = currentUrl.match(/\/\+[^/]*,\d+/) !== null || 
                                   currentUrl.match(/\/mf\/\d+\/[^?]*\?productId=\d+/) !== null ||
                                   currentUrl.match(/\/mf\/\d+\/[^?]*\?fromProductId=\d+/) !== null ||
@@ -7974,7 +8239,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                                   currentUrl.match(/\/shopdetail\/[^/]+\.\d+/) !== null ||
                                   isCpbPdp ||
                                   isPcrusPdp ||
-                                  isPhotoPdp;
+                                  isPhotoPdp ||
+                                  isIsmusPdp;
             
             // Check if we have valid product data (not just "Not found")
             const hasValidProductData = isProductPage && result && (
@@ -7986,6 +8252,11 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     isPhotoProductData(result) ||
                     result.designId ||
                     result.cpProductId
+                ) : isIsmusPdp ? (
+                    isIsmusProductData(result) ||
+                    result.designId ||
+                    result.cpProductId ||
+                    (result.productsData && result.productsData.full_object)
                 ) : isPcrusPdp ? (
                     (result.productsData && result.productsData.full_object) ||
                     result.designId ||
@@ -8024,6 +8295,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     productInfoHtml += buildCpbProductInfoHtml(result);
                 } else if (isPhotoPdp) {
                     productInfoHtml += buildPhotoProductInfoHtml(result);
+                } else if (isIsmusPdp) {
+                    productInfoHtml += buildIsmusProductInfoHtml(result);
                 } else if (isPcrusPdp) {
                     productInfoHtml += buildPcrusProductInfoHtml(result);
                 } else {
