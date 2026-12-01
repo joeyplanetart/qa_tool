@@ -245,6 +245,21 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 extractedData.productsData.pcrus_item_number = pcrusParsed.item_number;
                 console.log('Extracted PCRUS Item # from URL:', pcrusParsed.item_number);
             }
+            if (pcrusParsed?.product_id && !extractedData.cpProductId) {
+                extractedData.cpProductId = String(pcrusParsed.product_id);
+                console.log('Extracted PCRUS Product ID from URL:', extractedData.cpProductId);
+            }
+            if (pcrusParsed?.design_id && !extractedData.designId) {
+                extractedData.designId = String(pcrusParsed.design_id);
+                console.log('Extracted PCRUS Design ID from URL:', extractedData.designId);
+            }
+            const beacon = readPhotoPageViewBeacon();
+            if (beacon?.product_id != null && !extractedData.cpProductId) {
+                extractedData.cpProductId = String(beacon.product_id);
+            }
+            if (beacon?.design_id != null && !extractedData.designId) {
+                extractedData.designId = String(beacon.design_id);
+            }
             const pageDesignId = readPcrusPageDesignId();
             if (pageDesignId && !extractedData.designId) {
                 extractedData.designId = String(pageDesignId);
@@ -3065,14 +3080,25 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         return /^\/product\/[^/]+-\d+\/?$/i.test(window.location.pathname);
     }
 
+    function isPcrusB2cProductDetailPage() {
+        if (!isPcrusSite() || isCartPage()) return false;
+        if (/^\/b2c\/product-\d+-design-\d+\/?$/i.test(window.location.pathname)) {
+            return true;
+        }
+        const beacon = readPhotoPageViewBeacon();
+        return beacon?.page_type === 'pdp' && /^\/b2c\//i.test(window.location.pathname);
+    }
+
     function isPcrusProductDetailPage() {
         if (!isPcrusSite() || isCartPage()) return false;
-        return isPcrusUcdProductDetailPage() || isPmallLegacyProductDetailPage();
+        return isPcrusUcdProductDetailPage() ||
+            isPcrusB2cProductDetailPage() ||
+            isPmallLegacyProductDetailPage();
     }
 
     function isPcrusBadgePage() {
         if (getAcquiredB2cRegion() !== 'PCRUS' || isCartPage()) return false;
-        return isPcrusUcdProductDetailPage();
+        return isPcrusUcdProductDetailPage() || isPcrusB2cProductDetailPage();
     }
 
     function parsePmallLegacyProductUrl(url) {
@@ -3180,7 +3206,14 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         if (!options || !extractedData) return;
 
         const defaultSku = options.default_sku || {};
-        if (defaultSku.design_id != null) {
+        const urlParsed = parsePcrusProductLink(extractedData.url || window.location.href);
+        const listingDesignId = urlParsed?.design_id ??
+            options.related_design_id ??
+            defaultSku.related_design_id;
+
+        if (listingDesignId != null && !extractedData.designId) {
+            extractedData.designId = String(listingDesignId);
+        } else if (defaultSku.design_id != null && !extractedData.designId) {
             extractedData.designId = String(defaultSku.design_id);
         }
         if (options.product_id != null) {
@@ -3195,6 +3228,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             extractedData.productsData.is_out_of_stock = options.is_out_of_stock;
         }
         extractedData.productsData.full_object = options;
+        if (options.is_b2c) {
+            extractedData.productsData.platform = 'pcrus-b2c';
+        }
     }
 
     function finalizeExtractedProductData(extractedData) {
@@ -4662,12 +4698,17 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
 
         const defaultSku = fullObject.default_sku || {};
         const defaultDesign = fullObject.default_design || defaultSku.design || {};
+        const urlParsed = parsePcrusProductLink(window.location.href);
+        const listingDesignId = urlParsed?.design_id ??
+            fullObject.related_design_id ??
+            defaultSku.related_design_id;
 
         return {
             item_number: productsDataWrapper?.pcrus_item_number,
             category_id: fullObject.category_id ?? defaultDesign.category_id,
-            design_id: defaultSku.design_id ?? defaultDesign.id,
+            design_id: listingDesignId ?? defaultSku.design_id ?? defaultDesign.id,
             related_design_id: fullObject.related_design_id ?? defaultSku.related_design_id,
+            active_design_id: defaultSku.design_id ?? defaultDesign.id,
             product_id: fullObject.product_id,
             option_id: defaultSku.option_id ?? fullObject.option_id,
             product_type_id: fullObject.product_type_id,
@@ -4751,6 +4792,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         html += createInfoItem('Category ID:', formatProductInfoField(pcrusInfo?.category_id ?? result.productsData?.category_id));
         html += createInfoItem('Design ID:', formatProductInfoField(pcrusInfo?.design_id ?? result.designId));
         html += createInfoItem('Related Design ID:', formatProductInfoField(pcrusInfo?.related_design_id));
+        html += createInfoItem('Active Design ID:', formatProductInfoField(pcrusInfo?.active_design_id));
         html += createInfoItem('Product ID:', formatProductInfoField(pcrusInfo?.product_id ?? result.cpProductId));
         html += createInfoItem('Option ID:', formatProductInfoField(pcrusInfo?.option_id));
         html += createInfoItem('Product Type ID:', formatProductInfoField(pcrusInfo?.product_type_id));
@@ -4904,6 +4946,9 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             push('Category ID', pcrusInfo?.category_id ?? result.productsData?.category_id);
             push('Design ID', pcrusInfo?.design_id ?? result.designId);
             push('Related Design ID', pcrusInfo?.related_design_id);
+            if (pcrusInfo?.active_design_id != null) {
+                push('Active Design ID', pcrusInfo.active_design_id);
+            }
             push('Product ID', pcrusInfo?.product_id ?? result.cpProductId);
             push('Option ID', pcrusInfo?.option_id);
             push('Product Type ID', pcrusInfo?.product_type_id);
@@ -4978,7 +5023,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const currentUrl = window.location.href;
         // CP product detail: /+xxx,yyy
         // CPB product detail: /business/product-{productId}-design-{designId} or /business/product-{productId}?did={designId}
-        // PCRUS product detail: /product/{slug}-{itemNumber}
+        // PCRUS product detail: /product/{slug}-{itemNumber} or /b2c/product-{productId}-design-{designId}
         // PHOTOUS PDP: product_detail_tool_data / page-view-beacon / *-p-{designId}
         // ISMUS PDP: page-view-beacon pdp / detail_page + product_options
         return /\/\+[^,]*,\d+/.test(currentUrl) ||
