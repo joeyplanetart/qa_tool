@@ -2330,6 +2330,12 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     function getStiusBadgeMountPoint(card) {
         if (!card) return null;
 
+        // Photo calendar cards center the image inside a larger square thumb.
+        // Mount on the outer thumb so the badge follows the square's edges.
+        if (isPcrusPhotoCalendarCard(card)) {
+            return card.querySelector('.thumb_wrapper');
+        }
+
         const shadowOverlay = card.querySelector('.shadow-overlay-container.V-None-Thumb-Shadow') ||
             card.querySelector('.shadow-overlay-container[class*="V-None-Thumb-Shadow"]') ||
             card.querySelector('.shadow-overlay-container');
@@ -4584,13 +4590,16 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         return false;
     }
 
+    function isPcrusPhotoCalendarCard(card) {
+        return CONFIG.detectRegion(window.location.href) === 'PCRUS' &&
+            window.location.pathname.replace(/\/+$/, '') === '/photo-calendars' &&
+            !!card?.closest?.('#category_thumb_wrapper .category_thumb');
+    }
+
     function applyListBadgeFavoriteAwarePosition(badge, scopeEl, referenceEl) {
         if (!badge) return;
         const refEl = referenceEl || badge.parentElement || scopeEl;
-        const isPcrusPhotoCalendar = CONFIG.detectRegion(window.location.href) === 'PCRUS' &&
-            window.location.pathname.replace(/\/+$/, '') === '/photo-calendars' &&
-            !!scopeEl?.closest?.('#category_thumb_wrapper .category_thumb');
-        if (isPcrusPhotoCalendar || (scopeEl && isFavoriteControlInBottomLeft(scopeEl, refEl))) {
+        if (!isPcrusPhotoCalendarCard(scopeEl) && scopeEl && isFavoriteControlInBottomLeft(scopeEl, refEl)) {
             const hasTopLeftDeco = !!refEl?.querySelector?.('.cp-cpb-decoration-badge');
             badge.style.top = hasTopLeftDeco ? '32px' : '5px';
             badge.style.bottom = 'auto';
