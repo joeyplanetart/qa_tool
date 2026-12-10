@@ -29,6 +29,7 @@ const CONFIG = {
         PMALLUS: 'pmallus',
         TRUS: 'trus',
         PHOTOUS: 'photo',
+        CANVS: 'canvs',
         ISMUS: 'ismus',
         STIUS: 'stius',
         GIFTS: 'gifts',
@@ -97,6 +98,12 @@ const CONFIG = {
                 STAGE: `${this.REGION_PREFIX.PHOTOUS}-${branch}.${this.BASE_DOMAIN.STAGE}`,
                 LIVE: 'www.photoaffections.com',
                 LIVE_ALT: 'photoaffections.com'
+            },
+            CANVS: {
+                PRE: `${this.REGION_PREFIX.CANVS}-${branch}.${this.BASE_DOMAIN.PRE}`,
+                STAGE: `${this.REGION_PREFIX.CANVS}-${branch}.${this.BASE_DOMAIN.STAGE}`,
+                LIVE: 'www.canvasworld.com',
+                LIVE_ALT: 'canvasworld.com'
             },
             ISMUS: {
                 PRE: `${this.REGION_PREFIX.ISMUS}-${branch}.${this.BASE_DOMAIN.PRE}`,
@@ -183,6 +190,7 @@ const CONFIG = {
         PMALLUS: '9',
         TRUS: '106',
         PHOTOUS: '2',
+        CANVS: '3',
         ISMUS: '186',
         STIUS: '1',
         GIFTS: '161',
@@ -237,6 +245,8 @@ const CONFIG = {
             /^trus-.*\.stage\.planetart\.com$/,
             /^photo-.*\.pre\.planetart\.com$/,
             /^photo-.*\.stage\.planetart\.com$/,
+            /^canvs-.*\.pre\.planetart\.com$/,
+            /^canvs-.*\.stage\.planetart\.com$/,
             /^stius-.*\.pre\.planetart\.com$/,
             /^stius-.*\.stage\.planetart\.com$/,
             /^ismus-.*\.pre\.planetart\.com$/,
@@ -259,6 +269,7 @@ const CONFIG = {
             /^(www\.)?personalizationmall\.com$/,
             /^(www\.)?thingsremembered\.com$/,
             /^(www\.)?photoaffections\.com$/,
+            /^(www\.)?canvasworld\.com$/,
             /^(www\.)?simplytoimpress\.com$/,
             /^(www\.)?iseeme\.com$/,
             /^(www\.)?gifts\.com$/,
@@ -293,6 +304,7 @@ const CONFIG = {
         const stiusPattern = /^stius-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const ismusPattern = /^ismus-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const photoPattern = /^photo-([^.]+)\.(pre|stage)\.planetart\.com$/;
+        const canvsPattern = /^canvs-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const giftsPattern = /^gifts-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const stkusPattern = /^stkus-([^.]+)\.(pre|stage)\.planetart\.com$/;
         const llanePattern = /^llane-([^.]+)\.(pre|stage)\.planetart\.com$/;
@@ -326,6 +338,11 @@ const CONFIG = {
         }
 
         match = hostname.match(photoPattern);
+        if (match) {
+            return match[1];
+        }
+
+        match = hostname.match(canvsPattern);
         if (match) {
             return match[1];
         }
@@ -610,6 +627,12 @@ const CONFIG = {
             return 'PHOTOUS';
         }
 
+        // CanvasWorld
+        if (/canvs-[^.]+\.(pre|stage)\.planetart\.com/.test(url) ||
+            /(?:^|\/\/|\.)canvasworld\.com(?:[\/:?#]|$)/.test(url)) {
+            return 'CANVS';
+        }
+
         // I See Me US
         if (/ismus-[^.]+\.(pre|stage)\.planetart\.com/.test(url) ||
             /(?:^|\/\/|\.)iseeme\.com(?:[\/:?#]|$)/.test(url)) {
@@ -689,6 +712,7 @@ const CONFIG = {
         if (region === 'PMALLUS') return 'PMALL';
         if (region === 'TRUS') return 'TR';
         if (region === 'PHOTOUS') return 'PA';
+        if (region === 'CANVS') return 'CANVS';
         if (region === 'ISMUS') return 'ISMUS';
         if (region === 'STIUS') return 'STIUS';
         if (region === 'GIFTS') return 'GIFTS';

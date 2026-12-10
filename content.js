@@ -2144,8 +2144,8 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
     }
 
-    // QuickFilter PLP family (STI / Gifts / Stocking Shop / Legacy Lane / Baubles / PCRUS / PKPIP)
-    const QF_PLP_BADGE_REGIONS = ['STIUS', 'GIFTS', 'STKUS', 'LLANE', 'BAUUK', 'PCRUS', 'PKPIP'];
+    // QuickFilter PLP family (STI / Gifts / Stocking Shop / Legacy Lane / Baubles / PCRUS / PKPIP / CanvasWorld)
+    const QF_PLP_BADGE_REGIONS = ['STIUS', 'GIFTS', 'STKUS', 'LLANE', 'BAUUK', 'PCRUS', 'PKPIP', 'CANVS'];
 
     function getQfPlpRegion() {
         const region = CONFIG.detectRegion(window.location.href);
@@ -2503,7 +2503,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             }
 
             let badgeContent = buildStiusBadgeContent(item);
-            if ((region === 'PCRUS' || region === 'PKPIP') && badgeContent) {
+            if ((region === 'PCRUS' || region === 'PKPIP' || region === 'CANVS') && badgeContent) {
                 badgeContent += `\nSiteID: ${CONFIG.getSiteId(region)}`;
             }
             if (!badgeContent) return;
@@ -3668,6 +3668,32 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         console.log(`PCRUS EXPLORE MORE GIFTS: processed ${processedProducts.size} product badges`);
     }
 
+    function isCanvsProductBadgePage() {
+        return CONFIG.detectRegion(window.location.href) === 'CANVS' &&
+            !isCartPage() && !!document.querySelector('.td_detail .detail_preview_wrapper .main_img_wrapper');
+    }
+
+    async function displayCanvsProductBadge() {
+        if (!isCanvsProductBadgePage()) return;
+        const enabled = await isBadgeDisplayEnabled();
+        if (!enabled) {
+            updateBadgeVisibility(false);
+            return;
+        }
+
+        const mountPoint = document.querySelector('.td_detail .detail_preview_wrapper .main_img_wrapper');
+        const designId = document.querySelector('.td_detail input[name="design_id"]')?.value ||
+            window.location.pathname.match(/-i(\d+)-s\d+/)?.[1] ||
+            mountPoint?.querySelector('#main_img')?.getAttribute('src')?.match(/\/ucd\/\d+\/(\d+)\//)?.[1];
+        if (!designId) return;
+
+        const optionId = document.querySelector('.td_detail input[name="option_id"]')?.value;
+        const lines = [`DesignID: ${designId}`];
+        if (optionId) lines.push(`OptionID: ${optionId}`);
+        lines.push(`SiteID: ${CONFIG.getSiteId('CANVS')}`);
+        attachSimpleProductBadge(mountPoint, lines.join('\n'), enabled);
+    }
+
     function isIsmBadgePage() {
         if (CONFIG.detectRegion(window.location.href) !== 'ISMUS' || isCartPage()) return false;
         return !!document.querySelector('#designs-products-list, .detail_page .product-details-left, .hp-product-grid__card');
@@ -3679,7 +3705,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             url.match(/\/rest\/pub\/designs\/(\d+)\/sampleImage/i)?.[1] || null;
     }
 
-    function attachIsmBadge(mountPoint, content, enabled) {
+    function attachSimpleProductBadge(mountPoint, content, enabled) {
         if (!mountPoint || !content) return;
         const existing = mountPoint.querySelector('.cp-product-id-badge');
         if (existing) {
@@ -3708,14 +3734,14 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         const siteId = CONFIG.getSiteId('ISMUS');
         document.querySelectorAll('#designs-products-list .item.product[data-design-id]').forEach(card => {
             const designId = card.getAttribute('data-design-id');
-            attachIsmBadge(card.querySelector('.product-thumb-wrapper'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
+            attachSimpleProductBadge(card.querySelector('.product-thumb-wrapper'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
         });
 
         document.querySelectorAll('.hp-product-grid__card').forEach(card => {
             const image = card.querySelector('.hp-product-grid__image');
             const designId = getIsmImageDesignId(image);
             if (designId) {
-                attachIsmBadge(card.querySelector('.hp-product-grid__media'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
+                attachSimpleProductBadge(card.querySelector('.hp-product-grid__media'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
             }
         });
 
@@ -3732,7 +3758,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             if (sku) lines.push(`SKU: ${sku}`);
             if (lines.length) {
                 lines.push(`SiteID: ${siteId}`);
-                attachIsmBadge(mainImage, lines.join('\n'), enabled);
+                attachSimpleProductBadge(mainImage, lines.join('\n'), enabled);
             }
         }
 
@@ -3740,7 +3766,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             const image = card.querySelector('.product-image-photo');
             const designId = getIsmImageDesignId(image);
             if (designId) {
-                attachIsmBadge(card.querySelector('.product-image-wrapper'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
+                attachSimpleProductBadge(card.querySelector('.product-image-wrapper'), `DesignID: ${designId}\nSiteID: ${siteId}`, enabled);
             }
         });
     }
@@ -4561,7 +4587,10 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     function applyListBadgeFavoriteAwarePosition(badge, scopeEl, referenceEl) {
         if (!badge) return;
         const refEl = referenceEl || badge.parentElement || scopeEl;
-        if (scopeEl && isFavoriteControlInBottomLeft(scopeEl, refEl)) {
+        const isPcrusPhotoCalendar = CONFIG.detectRegion(window.location.href) === 'PCRUS' &&
+            window.location.pathname.replace(/\/+$/, '') === '/photo-calendars' &&
+            !!scopeEl?.closest?.('#category_thumb_wrapper .category_thumb');
+        if (isPcrusPhotoCalendar || (scopeEl && isFavoriteControlInBottomLeft(scopeEl, refEl))) {
             const hasTopLeftDeco = !!refEl?.querySelector?.('.cp-cpb-decoration-badge');
             badge.style.top = hasTopLeftDeco ? '32px' : '5px';
             badge.style.bottom = 'auto';
@@ -6782,7 +6811,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
             return;
         }
         
-        const shouldShowListBadges = isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage();
+        const shouldShowListBadges = isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage() || isCanvsProductBadgePage();
         
         // Initial check
         if (shouldShowListBadges) {
@@ -6793,6 +6822,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                 displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
                 displayIsmProductBadges().catch(err => console.error('Error displaying I See Me product IDs:', err));
+                displayCanvsProductBadge().catch(err => console.error('Error displaying CanvasWorld product IDs:', err));
                 displayCategoryFilterIds(); // Also display category filter IDs
             }, 1000);
             
@@ -6806,6 +6836,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                         displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                         displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
                         displayIsmProductBadges().catch(err => console.error('Error displaying I See Me product IDs:', err));
+                        displayCanvsProductBadge().catch(err => console.error('Error displaying CanvasWorld product IDs:', err));
                         displayCategoryFilterIds();
                     }, 500);
                 }, { once: true });
@@ -6871,6 +6902,14 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     }, delay);
                 });
             }
+
+            if (isCanvsProductBadgePage()) {
+                [500, 1000, 2000].forEach(delay => {
+                    setTimeout(() => {
+                        displayCanvsProductBadge().catch(err => console.error('Error displaying CanvasWorld badge:', err));
+                    }, delay);
+                });
+            }
         }
         
         // Observe DOM changes for dynamically loaded products
@@ -6880,7 +6919,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 removeAllProductBadges();
                 return;
             }
-            if (isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage()) {
+            if (isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage() || isCanvsProductBadgePage()) {
                 let shouldUpdate = false;
                 mutations.forEach((mutation) => {
                     mutation.addedNodes.forEach((node) => {
@@ -6962,6 +7001,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                         displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                         displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
                         displayIsmProductBadges().catch(err => console.error('Error displaying I See Me product IDs:', err));
+                        displayCanvsProductBadge().catch(err => console.error('Error displaying CanvasWorld product IDs:', err));
                         displayCategoryFilterIds();
                     }, 200);
                 }
@@ -6996,7 +7036,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                     removeAllProductBadges();
                     return;
                 }
-                if (isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage()) {
+                if (isCpProductBadgePage() || isCpbBadgePage() || isStiusBadgePage() || isPcrusBadgePage() || isPhotoBadgePage() || isIsmBadgePage() || isCanvsProductBadgePage()) {
                     setTimeout(() => {
                         displayProductIdsOnListPage().catch(err => console.error('Error displaying product IDs:', err));
                         displayCpbProductBadges().catch(err => console.error('Error displaying CPB product IDs:', err));
@@ -7004,6 +7044,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                         displayPcrusProductBadges().catch(err => console.error('Error displaying PCRUS product IDs:', err));
                         displayPhotoProductBadges().catch(err => console.error('Error displaying PA product IDs:', err));
                         displayIsmProductBadges().catch(err => console.error('Error displaying I See Me product IDs:', err));
+                        displayCanvsProductBadge().catch(err => console.error('Error displaying CanvasWorld product IDs:', err));
                         displayCategoryFilterIds();
                     }, 500);
                 }
@@ -8121,6 +8162,10 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
                 } else if (isIsmBadgePage()) {
                     setTimeout(() => {
                         displayIsmProductBadges().catch(err => console.error('Error refreshing I See Me badges:', err));
+                    }, 100);
+                } else if (isCanvsProductBadgePage()) {
+                    setTimeout(() => {
+                        displayCanvsProductBadge().catch(err => console.error('Error refreshing CanvasWorld badge:', err));
                     }, 100);
                 }
             });
