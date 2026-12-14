@@ -7724,6 +7724,17 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         document.body.appendChild(ptnFloatingBar);
         // Results container is separate, appended to body for dropdown effect
         document.body.appendChild(resultsContainer);
+
+        if (CONFIG.detectRegion(window.location.href) === 'GIFTS') {
+            const style = document.createElement('style');
+            style.id = 'cp-ptn-gifts-header-offset';
+            style.textContent = `
+                html[ms-theme="gifts"].cp-ptn-bar-visible .container-header {
+                    top: calc(0.2rem + 28px);
+                }
+            `;
+            document.head.appendChild(style);
+        }
         
         // Add body padding to prevent content from being hidden
         document.body.style.paddingTop = '28px';
@@ -7738,6 +7749,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
         ptnFloatingBar.style.display = 'flex';
         document.body.style.paddingTop = '28px';
+        document.documentElement.classList.add('cp-ptn-bar-visible');
     }
     
     // Hide PTN Floating Bar
@@ -7745,6 +7757,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         if (ptnFloatingBar) {
             ptnFloatingBar.style.display = 'none';
             document.body.style.paddingTop = '0';
+            document.documentElement.classList.remove('cp-ptn-bar-visible');
             // Also hide results dropdown
             const resultsContainer = document.getElementById('cp-ptn-results');
             if (resultsContainer) {
