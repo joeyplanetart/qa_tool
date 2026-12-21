@@ -2058,11 +2058,41 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         return getCpPdpBadgeSectionByTitle(/you may also like/i) || getCpbRecommendationSection();
     }
 
+    function isCpbHomePage() {
+        const path = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (path !== '/business') return false;
+        return /\/business(\/|$|\?)/.test(window.location.href) ||
+            /cpbus-[^.]+\.(pre|stage)\.planetart\.com/.test(window.location.hostname);
+    }
+
+    function isCpbMarketingSurface(link) {
+        if (!link) return false;
+        return !!(
+            link.closest('.container-promo-banner, .clickable_promo_div') ||
+            link.closest('.container-slider, .component-slider-responsive-wrap') ||
+            link.closest('a.ga-click-hero') ||
+            link.classList.contains('ga-click-hero')
+        );
+    }
+
+    function isAllowedCpbHomeProductBadgeLink(link) {
+        if (!link) return false;
+        return !!link.closest(
+            '.grid-products .product-card, .grid-products-content, .container-designs, ' +
+            '.design-item-wrapper, .product-item-card, .search-result-thumbs, .search-results'
+        );
+    }
+
     function isExcludedProductBadgeLink(link) {
         if (!link) return true;
         if (link.closest('.thumbs-search-banner-wrapper')) return true;
         if (link.classList.contains('thumbs-search-banner-link')) return true;
         if (link.closest('.cpb-search-carousel')) return true;
+        if (isCpbMarketingSurface(link)) return true;
+
+        if (isCpbHomePage() && !isAllowedCpbHomeProductBadgeLink(link)) {
+            return true;
+        }
 
         const href = link.getAttribute('href') || '';
         if (link.closest('.container-designs') &&
@@ -2074,12 +2104,23 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
     }
 
     function removeExcludedProductBadges() {
-        document.querySelectorAll('.thumbs-search-banner-wrapper .cp-product-id-badge').forEach(badge => badge.remove());
-        document.querySelectorAll('.cpb-search-carousel .cp-product-id-badge').forEach(badge => badge.remove());
+        const marketingBadgeSelector = [
+            '.thumbs-search-banner-wrapper .cp-product-id-badge',
+            '.cpb-search-carousel .cp-product-id-badge',
+            '.container-promo-banner .cp-product-id-badge',
+            '.container-slider .cp-product-id-badge',
+            '.clickable_promo_div .cp-product-id-badge'
+        ].join(', ');
+        document.querySelectorAll(marketingBadgeSelector).forEach(badge => badge.remove());
         document.querySelectorAll('.container-designs a[href*="/business/product-"]').forEach(link => {
             if (isCpbYmalSection(link)) return;
             const container = link.closest('.design-item-wrapper, .product-item-card, [class*="product"], [class*="item"], [class*="card"]');
             container?.querySelectorAll('.cp-product-id-badge').forEach(badge => badge.remove());
+        });
+        document.querySelectorAll('a[href*="/business/product-"]').forEach(link => {
+            if (!isExcludedProductBadgeLink(link)) return;
+            const container = link.closest('.design-item-wrapper, .product-item, .product, [class*="product"], [class*="item"], [class*="card"], [class*="tile"]') || link.parentElement;
+            container?.querySelectorAll('.cp-product-id-badge, .cp-cpb-decoration-badge').forEach(badge => badge.remove());
         });
     }
     
@@ -4844,6 +4885,7 @@ if (typeof CONFIG !== 'undefined' && !CONFIG.isSupportedHostname(window.location
         }
 
         resetCpBadgeCachesIfUrlChanged();
+        removeExcludedProductBadges();
         
         const badgeEnabled = await isBadgeDisplayEnabled();
         if (!badgeEnabled) {
